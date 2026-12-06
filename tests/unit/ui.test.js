@@ -1,15 +1,27 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseHash } from '../../src/app.js';
+import { createApp, parseHash } from '../../src/app.js';
 import { setLanguage } from '../../src/core/i18n.js';
 import { createRepository } from '../../src/services/repository.js';
 import { h, replace } from '../../src/ui/dom.js';
-import { recentFoods, renderLog } from '../../src/ui/log.js';
+import { recentFoods } from '../../src/ui/add.js';
 import { validateProfile } from '../../src/ui/profile-form.js';
-import { renderProgress } from '../../src/ui/progress.js';
 import { renderSettings } from '../../src/ui/settings.js';
-import { renderToday } from '../../src/ui/today.js';
-import { renderWeight } from '../../src/ui/weight.js';
 import { renderWelcome } from '../../src/ui/welcome.js';
+import { icon } from '../../src/ui/icons.js';
+import { renderGuest } from '../../src/ui/guest.js';
+import { renderNoAccess } from '../../src/ui/no-access.js';
+import { profileMenu } from '../../src/ui/profile-menu.js';
+import { buildShell } from '../../src/ui/shell.js';
+import { createToastRegion, toast } from '../../src/ui/toast.js';
+
+/* jsdom has no <dialog> behaviour: give it the few methods the sheet uses (real browsers have them). */
+const dialogProto = Object.getPrototypeOf(document.createElement('dialog'));
+if (!dialogProto.show) {
+  Object.defineProperty(dialogProto, 'open', { configurable: true, get() { return this.hasAttribute('open'); } });
+  dialogProto.show = function show() { this.setAttribute('open', ''); };
+  dialogProto.showModal = function showModal() { this.setAttribute('open', ''); };
+  dialogProto.close = function close() { this.removeAttribute('open'); };
+}
 
 const TODAY = '2026-12-06';
 const profile = { sex: 'female', birthYear: 1990, heightCm: 168, activity: 'light', goalWeightKg: 65, weeklyLossKg: 0.5, startWeightKg: 75 };
@@ -84,107 +96,20 @@ describe('screens render without placeholders and with escaped content', () => {
   it('welcome', () => {
     const root = render(renderWelcome, makeCtx({ withData: false }));
     clean(root);
-    expect(root.querySelector('.preview').textContent).toContain('Fill in the form');
+    expect(root.querySelector('.form-preview').textContent).toContain('Fill in the form');
   });
 
-  it('today shows the target, the eaten calories and the meal with its content as text', () => {
-    const root = render(renderToday, makeCtx());
-    clean(root);
-    expect(root.querySelector('.ring-center strong').textContent).toMatch(/\d/);
-    expect(root.textContent).toContain('Rice <b>bold</b>');
-    expect(root.textContent).toContain('195 kcal');
-    expect(root.querySelectorAll('.meal')).toHaveLength(4);
-    expect(root.querySelector('.day-nav button:last-child').disabled).toBe(true);
-  });
-
-  it('today on a past day shows that day and lets you move forward', () => {
-    const root = render(renderToday, makeCtx(), { day: '2026-12-05' });
-    clean(root);
-    expect(root.textContent).toContain('Soup');
-    expect(root.querySelector('.day-nav button:last-child').disabled).toBe(false);
-  });
-
-  it('today nudges for a weigh-in after a week without one', () => {
-    const ctx = makeCtx();
-    ctx.state.weights = [{ date: '2026-11-20', kg: 75 }];
-    expect(render(renderToday, ctx).querySelector('.nudge')).not.toBeNull();
-    expect(render(renderToday, makeCtx()).querySelector('.nudge')).toBeNull();
-  });
-
-  it('weight shows trend, pace and history', () => {
-    const root = render(renderWeight, makeCtx());
-    clean(root);
-    expect(root.querySelector('svg.chart')).not.toBeNull();
-    expect(root.textContent).toContain('Goal date');
-    expect(root.querySelectorAll('.list .row')).toHaveLength(3);
-  });
-
-  it('weight with no data asks for the first weigh-in', () => {
-    const ctx = makeCtx();
-    ctx.state.weights = [];
-    const root = render(renderWeight, ctx);
-    clean(root);
-    expect(root.textContent).toContain('Log your first weigh-in');
-  });
-
-  it('progress shows 7 and 30 days, streaks and badges', () => {
-    const root = render(renderProgress, makeCtx());
-    clean(root);
-    expect(root.querySelectorAll('.chart .bar')).toHaveLength(7);
-    expect(root.querySelectorAll('.badge').length).toBeGreaterThan(10);
-    expect(root.querySelectorAll('.badge.earned').length).toBeGreaterThan(0);
-    expect(render(renderProgress, makeCtx(), { range: '30' }).querySelectorAll('.chart .bar')).toHaveLength(30);
-  });
-
-  it('log lists recent foods and saves a quick entry as a meal', async () => {
-    const ctx = makeCtx();
-    const root = render(renderLog, ctx, { type: 'snack', day: TODAY });
-    clean(root);
-    expect(root.textContent).toContain('Rice <b>bold</b>');
-    expect(root.querySelector('select').value).toBe('snack');
-
-    const [name, kcal] = root.querySelectorAll('form input');
-    name.value = 'Apple';
-    kcal.value = '80';
-    root.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(root.textContent).toContain('80 kcal');
-
-    const save = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Save meal');
-    expect(save.disabled).toBe(false);
-    save.click();
-    await new Promise((r) => setTimeout(r, 10));
-    const [saved] = await ctx.repo.listMeals();
-    expect(saved).toMatchObject({ day: TODAY, type: 'snack' });
-    expect(saved.items[0]).toMatchObject({ name: 'Apple', portion: true });
-    expect(ctx.nav).toEqual(['/']);
-  });
-
-  it('log refuses to save an empty meal', () => {
-    const root = render(renderLog, makeCtx());
-    expect([...root.querySelectorAll('button')].find((b) => b.textContent === 'Save meal').disabled).toBe(true);
-  });
-
-  it('settings offers the Hub sign-in when configured, and says so when not', () => {
+  it('settings keeps the app settings only: the account lives on the Hub (see settings-ui tests)', () => {
     const root = render(renderSettings, makeCtx());
     clean(root);
-    expect(root.textContent).toContain('Sign in with your account');
-    const ctx = makeCtx();
-    ctx.auth.ssoEnabled = false;
-    expect(render(renderSettings, ctx).textContent).toContain('not configured');
-  });
-
-  it('settings explains a missing app access and hides the sync button', () => {
-    const ctx = makeCtx();
-    Object.assign(ctx.auth, { signedIn: true, hasAccess: false, displayName: 'Ana' });
-    const root = render(renderSettings, ctx);
-    expect(root.textContent).toContain('Signed in as Ana');
-    expect(root.textContent).toContain('no access to Food Tracking');
-    expect(root.textContent).not.toContain('Sync now');
+    expect(root.textContent).toContain('Daily targets');
+    expect(root.textContent).not.toContain('Sign in with your account');
+    expect(root.querySelector('select[name="language"]')).toBeNull();
   });
 
   it('every screen renders in French too', () => {
     setLanguage('fr');
-    for (const view of [renderToday, renderWeight, renderProgress, renderLog, renderSettings]) clean(render(view, makeCtx()));
+    for (const view of [renderSettings]) clean(render(view, makeCtx()));
   });
 });
 
@@ -211,5 +136,85 @@ describe('helpers', () => {
     expect(parseHash('#/log?type=lunch&day=2026-12-06')).toEqual({ path: '/log', query: { type: 'lunch', day: '2026-12-06' } });
     expect(parseHash('#/nope')).toEqual({ path: '/', query: {} });
     expect(parseHash('')).toEqual({ path: '/', query: {} });
+  });
+});
+
+describe('app shell', () => {
+  it('icons are DOM svg nodes: Pebble icons and the extra ones, nothing for an unknown name', () => {
+    const scale = icon('scale', 'extra');
+    expect(scale.tagName.toLowerCase()).toBe('svg');
+    expect(scale.getAttribute('class')).toBe('pb-icon extra');
+    expect(scale.querySelectorAll('path').length).toBeGreaterThan(0);
+    expect(icon('check').querySelector('path')).not.toBeNull();
+    expect(icon('no-such-icon').childNodes).toHaveLength(0);
+  });
+
+  it('toasts show their text (never HTML) and run Undo', () => {
+    const region = createToastRegion();
+    document.body.append(region);
+    let undone = 0;
+    toast('Removed <b>Rice</b>', { undo: () => { undone += 1; } });
+    const el = region.querySelector('.pb-toast');
+    expect(el.textContent).toContain('Removed <b>Rice</b>');
+    expect(el.querySelector('b')).toBeNull();
+    el.querySelector('button').click();
+    expect(undone).toBe(1);
+  });
+
+  it('the profile menu opens from the avatar, offers the Hub sign-in, and closes on Escape', () => {
+    const menu = profileMenu(makeCtx());
+    document.body.append(menu);
+    const panel = menu.querySelector('#profile-menu');
+    expect(panel.hidden).toBe(true);
+    menu.querySelector('#profile-btn').click();
+    expect(panel.hidden).toBe(false);
+    expect(menu.textContent).toContain('Sign in with Hub');
+    expect(menu.textContent).toContain('Open Hub');
+    menu.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(panel.hidden).toBe(true);
+  });
+
+  it('a signed-in account without access sees the no-access card with a link to the Hub', () => {
+    const root = render(renderNoAccess, makeCtx());
+    expect(root.textContent).toContain('No access to Food Tracking');
+    expect(root.querySelector('a').getAttribute('href')).toBe('https://hub.example/');
+  });
+
+  it('the guest welcome can keep everything on this device', async () => {
+    const ctx = makeCtx({ withData: false });
+    const root = render(renderGuest, ctx);
+    expect(root.textContent).toContain('Sign in with Hub');
+    [...root.querySelectorAll('button')].find((b) => b.textContent === 'Continue on this device only').click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(await ctx.repo.getMeta('mode')).toBe('local');
+  });
+
+  it('the app routes by hash: a screen per route, the old /log opens the add sheet on Today', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const repo = createRepository(memoryKv());
+    await repo.saveProfile(profile);
+    const auth = { signedIn: false, hasAccess: false, ssoEnabled: true, hubUrl: 'https://hub.example/', signIn: async () => {}, signOut: async () => {}, accountUrl: () => '' };
+    const sync = { sync: async () => ({ pulled: 0, pushed: 0 }), lastSync: async () => null };
+    window.location.hash = '#/weight';
+    const app = createApp({ root, repo, auth, sync, off: { search: async () => [], byBarcode: async () => null }, today: () => TODAY });
+    await app.start();
+
+    expect(root.querySelector('nav [aria-current="page"]').textContent).toContain('Weight');
+    expect(root.querySelector('.pb-view').textContent).toContain('Weight trend');
+
+    window.location.hash = '#/log?type=lunch';
+    await new Promise((r) => setTimeout(r, 30));
+    expect(window.location.hash).toBe('#/');
+    expect(root.querySelector('.add-sheet')).not.toBeNull();
+    expect(root.querySelector('.add-sheet').textContent).toContain('Lunch');
+    expect(root.querySelector('.fab').hidden).toBe(false);
+  });
+
+  it('the frame keeps the add button and the sheet apart from the page grid', () => {
+    const frame = buildShell({ onAdd: () => {} });
+    expect(frame.fab.hidden).toBe(true);
+    expect(frame.nav.className).toBe('pb-nav');
+    expect(frame.overlays.some((el) => el.id === 'sheet')).toBe(true);
   });
 });

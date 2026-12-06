@@ -1,0 +1,31 @@
+/* English strings of the Settings screen, the welcome onboarding and the evening reminder (new keys go here). */
+export default {
+  'settings.status': 'Targets and preferences',
+  'settings.targets': 'Daily targets',
+  'settings.calories': 'Calories',
+  'settings.suggested': 'Suggested {value}',
+  'settings.errPositive': 'Enter a number above 0.',
+  'settings.floorWarn': 'Below {min} kcal a day is under the safe minimum for your profile. Only go this low with a doctor or dietitian.',
+  'settings.reset': 'Reset to suggested',
+  'settings.goal': 'Weight goal',
+  'settings.goalHint': 'Used for the estimated date',
+  'settings.weeklyPace': 'Weekly pace',
+  'settings.paceCap': 'Capped at 1% of body weight: {max} kg a week for you',
+  'settings.body': 'Body details',
+  'settings.bodyHint': 'Sex, age, height and activity set your maintenance',
+  'settings.preferences': 'Preferences',
+  'settings.themeHint': 'Light, dark, or automatic (follows the device)',
+  'settings.reminder': 'Evening reminder',
+  'settings.reminderHint': 'A gentle nudge at 18:30',
+  'settings.reminderNote': 'Notifications need the app installed and a browser that allows background checks. Otherwise the reminder shows when you open the app.',
+  'settings.reminderOn': 'Reminder on',
+  'settings.reminderOff': 'Reminder off',
+  'settings.notifDenied': 'Notifications are blocked in this browser. The reminder will still show when you open the app.',
+  'settings.notifUnsupported': 'This browser cannot show notifications. The reminder will show when you open the app.',
+  'settings.wipeAction': 'Delete data',
+
+  'reminder.inApp': 'Evening check-in: nothing logged yet today. Add what you ate.',
+
+  'welcome.formTitle': 'About you',
+  'welcome.formHint': 'Two minutes now. You can change everything later in Settings.',
+};

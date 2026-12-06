@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "db:setup": "node scripts/setup-db.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest",
@@ -26,10 +27,12 @@
     "eslint": "^9.35.0",
     "eslint-plugin-unused-imports": "^4.2.0",
     "jsdom": "^21.1.0",
+    "pg": "^8.23.1",
     "vite": "^7.1.7",
     "vitest": "^3.2.4"
   },
   "dependencies": {
-    "idb-keyval": "^6.2.2"
+    "idb-keyval": "^6.2.2",
+    "shared-style-lib": "github:tdouillard/shared-style-lib#semver:^0.4.0"
   }
 }

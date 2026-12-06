@@ -2,8 +2,22 @@
    smoothed trend line next to the raw weigh-ins and builds its numbers (lost so far, pace, goal date) on the trend. */
 import { addDays, daysBetween } from './dates.js';
 
+/* One value per day for the trend: a manual weigh-in wins, otherwise the first one of the morning (earliest time). */
+export function dailyWeights(entries) {
+  const byDay = new Map();
+  for (const e of entries) {
+    const cur = byDay.get(e.date);
+    const better = !cur
+      || (e.source !== 'withings' && cur.source === 'withings')
+      || (e.source === cur.source && (e.time || '') < (cur.time || ''));
+    if (better) byDay.set(e.date, e);
+  }
+  return [...byDay.values()];
+}
+
 /* entries: [{ date, kg }] in any order → sorted [{ date, kg, trend }]. The first trend value is the first weigh-in. */
-export function trendSeries(entries, alpha = 0.1) {
+export function trendSeries(rawEntries, alpha = 0.1) {
+  const entries = dailyWeights(rawEntries);
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   let trend = null;
   let previous = null;

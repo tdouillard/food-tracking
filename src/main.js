@@ -1,5 +1,6 @@
+import 'shared-style-lib/pebble/styles.css';
+import './app.css';
 import { del, get, keys, set } from 'idb-keyval';
-import './style.css';
 import { createApp } from './app.js';
 import { createAuth } from './auth/session.js';
 import { DEFAULT_HUB_URL } from './auth/oauth.js';
@@ -8,13 +9,16 @@ import { createOpenFoodFacts } from './services/openfoodfacts.js';
 import { createRepository } from './services/repository.js';
 import { SupabaseClient } from './services/supabase.js';
 import { createSync } from './services/sync.js';
-import { applyTheme } from './ui/settings.js';
+import { initAppTheme } from './ui/theme.js';
+import { initDropdowns } from 'shared-style-lib/pebble';
 
 const BASE = import.meta.env.BASE_URL;
 const config = window.APP_CONFIG || {};
 
+/* Before the first render: the theme (no flash of the wrong one) and the language. */
+initAppTheme();
 const lang = initLanguage();
-applyTheme();
+initDropdowns();
 
 /* Without a Supabase config the app is simply local-only. */
 const client = config.supabaseUrl && config.supabaseKey
@@ -27,7 +31,7 @@ let app = null;
 const repo = createRepository({ get, set, del, keys }, { onChange: () => app?.scheduleSync() });
 const sync = createSync({ repo, client, auth });
 
-app = createApp({ root: document.getElementById('app'), repo, auth, sync, off: createOpenFoodFacts({ lang }) });
+app = createApp({ root: document.getElementById('app'), repo, auth, sync, client, off: createOpenFoodFacts({ lang }) });
 app.start();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

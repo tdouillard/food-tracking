@@ -1,15 +1,24 @@
+import connections from './en.connections.js';
+import progress from './en.progress.js';
+import settings from './en.settings.js';
+import shell from './en.shell.js';
+import today from './en.today.js';
+import weight from './en.weight.js';
+
+/* Base keys below; each screen or area adds its own strings in its own file (spread first, so nothing overrides these). */
 export const en = {
+  ...shell,
+  ...today,
+  ...weight,
+  ...progress,
+  ...settings,
+  ...connections,
+
   'app.title': 'Food Tracking',
   'common.save': 'Save',
   'common.add': 'Add',
   'common.cancel': 'Cancel',
   'common.remove': 'Remove',
-
-  'nav.today': 'Today',
-  'nav.log': 'Add',
-  'nav.weight': 'Weight',
-  'nav.progress': 'Progress',
-  'nav.settings': 'Settings',
 
   'meal.breakfast': 'Breakfast',
   'meal.lunch': 'Lunch',

@@ -83,19 +83,42 @@ export function createRepository(kv, { now = nowIso, onChange = () => {} } = {})
       return data;
     },
     deleteMeal: (id) => tombstone(`meal:${id}`),
+    /* Removes one food (by index) from a meal; the whole meal when it was the last food. Returns the meal as it was, for Undo. */
+    async removeMealItem(id, index) {
+      const record = await read(`meal:${id}`);
+      if (!record || record.deleted) return null;
+      const before = record.data;
+      const items = before.items.filter((_, i) => i !== index);
+      if (items.length === before.items.length) return null;
+      if (!items.length) await tombstone(`meal:${id}`);
+      else await put({ ...record, data: { ...before, items }, updatedAt: now() });
+      return before;
+    },
+    /* Puts a meal back exactly as it was (Undo of a delete). */
+    async restoreMeal(meal) {
+      const data = cleanMeal(meal);
+      await put({ id: `meal:${data.id}`, kind: 'meal', data, updatedAt: now(), deleted: false });
+      return data;
+    },
 
-    /* ---- weight: one weigh-in per day ---- */
+    /* ---- weight: one manual weigh-in per day (`weight:<date>`), imported ones are `weight:withings:<id>` ---- */
     async listWeights() {
-      return (await listKind('weight')).map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date));
+      return (await listKind('weight')).map((r) => ({ source: 'manual', ...r.data })).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
     },
     async saveWeight(date, kg) {
       const value = Math.round(Number(kg) * 10) / 10;
       if (!isDayKey(date)) throw new Error('Invalid day');
       if (!(value >= 25 && value <= 400)) throw new Error('Invalid weight');
-      await put({ id: `weight:${date}`, kind: 'weight', data: { date, kg: value }, updatedAt: now(), deleted: false });
-      return { date, kg: value };
+      await put({ id: `weight:${date}`, kind: 'weight', data: { date, kg: value, source: 'manual' }, updatedAt: now(), deleted: false });
+      return { date, kg: value, source: 'manual' };
     },
-    deleteWeight: (date) => tombstone(`weight:${date}`),
+    /* Deletes a weigh-in by its record id's suffix: a day (manual) or `withings:<id>` (imported). */
+    deleteWeight: (key) => tombstone(`weight:${key}`),
+    async restoreWeight(entry) {
+      const id = entry.source === 'withings' && entry.externalId ? `weight:withings:${entry.externalId}` : `weight:${entry.date}`;
+      await put({ id, kind: 'weight', data: entry, updatedAt: now(), deleted: false });
+      return entry;
+    },
 
     /* ---- profile ---- */
     async getProfile() {

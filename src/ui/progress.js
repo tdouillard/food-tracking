@@ -1,61 +1,86 @@
-/* Progress: how the last days went, the streaks, and the badges earned so far. */
+/* Progress: the calories of the last days against the target, the logging streak, and the badges earned so far.
+   The range is kept on the screen: changing it redraws the screen in place, so focus stays put. */
 import { lastDays } from '../core/dates.js';
 import { formatNumber, t } from '../core/i18n.js';
 import { insights } from '../core/insights.js';
-import { bestStreak, isOnTarget, onTargetDays } from '../core/motivation.js';
-import { round } from '../core/nutrition.js';
-import { calorieBars } from './charts.js';
+import { isOnTarget } from '../core/motivation.js';
+import { mealNutrition, round } from '../core/nutrition.js';
+import { calorieBars, disposeCharts } from './charts.js';
 import { h, replace } from './dom.js';
+import { icon } from './icons.js';
 
-function stat(label, value) {
-  return h('div', { class: 'stat' }, h('strong', {}, value), h('span', { class: 'muted' }, label));
+const DASH = '–';
+
+function stat(caption, value, unit) {
+  return h('div', { class: 'pb-card pb-stat' },
+    h('span', { class: 'pb-stat__cap' }, caption),
+    h('span', { class: 'pb-stat__val' }, value, unit ? h('small', {}, unit) : null));
 }
 
-export function renderProgress(root, ctx, query) {
-  const today = ctx.today();
-  const range = query.range === '30' ? 30 : 7;
-  const info = insights(ctx.state, today);
-  const target = info.plan.target;
+const mean = (values) => (values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : 0);
 
-  const days = lastDays(today, range);
-  const bars = days.map((day) => {
-    const kcal = info.byDay[day] || 0;
-    const state = !kcal ? 'none' : isOnTarget(kcal, target) ? 'on' : kcal > target ? 'over' : 'under';
-    return { day, kcal, state };
-  });
-  const logged = bars.filter((b) => b.kcal > 0);
-  const average = logged.length ? logged.reduce((s, b) => s + b.kcal, 0) / logged.length : 0;
-  const onTarget = bars.filter((b) => b.state === 'on').length;
+export function renderProgress(root, ctx, query = {}) {
+  let range = Number(query.range) === 30 ? 30 : 7;
 
-  const tab = (value, label) => h('a', { class: `tab${range === value ? ' active' : ''}`, href: `#/progress?range=${value}`, 'aria-current': range === value ? 'true' : null }, label);
+  const paint = (focusSelector) => {
+    disposeCharts();
+    const today = ctx.today();
+    const info = insights(ctx.state, today);
+    const target = info.plan.target;
 
-  const earned = info.badges.filter((b) => b.earned).length;
+    const bars = lastDays(today, range).map((day) => ({ day, kcal: info.byDay[day] || 0 }));
+    const logged = bars.filter((b) => b.kcal > 0);
+    const onTarget = logged.filter((b) => isOnTarget(b.kcal, target)).length;
+    const proteinByDay = {};
+    for (const meal of ctx.state.meals) proteinByDay[meal.day] = (proteinByDay[meal.day] || 0) + mealNutrition(meal).protein;
+    const averageKcal = mean(logged.map((b) => b.kcal));
+    const averageProtein = mean(logged.map((b) => proteinByDay[b.day] || 0));
+    const hasLogs = logged.length > 0;
+    const earned = info.badges.filter((b) => b.earned).length;
 
-  replace(root, 
-    h('h1', {}, t('nav.progress')),
-    h('div', { class: 'tabs' }, tab(7, t('progress.days7')), tab(30, t('progress.days30'))),
+    ctx.setHeader({ status: t('progress.lastDays', { days: range }) });
 
-    h('section', { class: 'card' },
-      calorieBars({ bars, target }),
+    const stats = h('div', { class: 'pb-grid pb-stats stat-strip' },
+      stat(t('progress.average'), hasLogs ? formatNumber(round(averageKcal)) : DASH, hasLogs ? 'kcal' : null),
+      stat(t('progress.onTarget'), String(onTarget), t('progress.ofDays', { days: range })),
+      stat(t('progress.loggingStreak'), String(info.streak), t('progress.unitDays')),
+      stat(t('progress.avgProtein'), hasLogs ? formatNumber(round(averageProtein)) : DASH, hasLogs ? 'g' : null));
+
+    const rangeButton = (days) => h('button', {
+      type: 'button',
+      'data-range': String(days),
+      'aria-pressed': String(range === days),
+      onclick: () => { range = days; paint(`[data-range="${days}"]`); },
+    }, t(days === 7 ? 'progress.days7' : 'progress.days30'));
+    const chartCard = h('section', { class: 'pb-card pb-card--pad', 'aria-labelledby': 'pc-t' },
+      h('div', { class: 'pb-chart-head' },
+        h('h2', { class: 'pb-card__title', id: 'pc-t' }, t('progress.caloriesPerDay')),
+        h('div', { class: 'pb-seg', role: 'group', 'aria-label': t('progress.range') }, rangeButton(7), rangeButton(30))),
+      calorieBars({
+        bars, target,
+        label: t('progress.chartLabel', { days: range, target: formatNumber(target), on: onTarget }),
+      }),
       h('div', { class: 'legend' },
-        h('span', { class: 'key on' }, t('progress.onTarget')), h('span', { class: 'key over' }, t('progress.over')), h('span', { class: 'key under' }, t('progress.under'))),
-      h('div', { class: 'stats' },
-        stat(t('progress.average'), logged.length ? `${formatNumber(round(average))} kcal` : '–'),
-        stat(t('progress.daysOnTarget'), `${onTarget}/${range}`),
-        stat(t('progress.daysLogged'), `${logged.length}/${range}`)),
-      h('p', { class: 'muted small' }, t('progress.rule', { target: formatNumber(target) }))),
+        h('span', {}, h('i', { class: 'l-on' }), t('progress.onTarget')),
+        h('span', {}, h('i', { class: 'l-off' }), t('progress.outside')),
+        h('span', {}, h('i', { class: 'l-goal' }), t('progress.targetLegend', { kcal: formatNumber(target) }))),
+      h('p', { class: 'pb-note chart-note' }, t('progress.rule', { target: formatNumber(target) })));
 
-    h('section', { class: 'card' },
-      h('h2', {}, t('progress.streaks')),
-      h('div', { class: 'stats' },
-        stat(t('progress.currentStreak'), t('progress.nDays', { days: info.streak })),
-        stat(t('progress.bestStreak'), t('progress.nDays', { days: bestStreak(Object.keys(info.byDay)) })),
-        stat(t('progress.bestOnTarget'), t('progress.nDays', { days: bestStreak(onTargetDays(info.byDay, target)) })))),
+    const badgeItem = (badge) => h('div', { class: `badge-item${badge.earned ? '' : ' is-locked'}` },
+      h('span', { class: 'pb-devicon', 'aria-hidden': 'true' }, icon(badge.earned ? 'flame' : 'clock')),
+      h('div', {},
+        h('b', {}, t(`badge.${badge.id}`)),
+        h('span', { class: 'sub' }, badge.earned ? t('progress.earned') : t('progress.locked', { how: t(`badge.${badge.id}.hint`) }))));
+    const badgesCard = h('section', { 'aria-labelledby': 'bd-t' },
+      h('div', { class: 'pb-chart-head' },
+        h('h2', { class: 'pb-card__title', id: 'bd-t' }, t('progress.badges')),
+        h('span', { class: 'pb-note' }, t('progress.badgesEarned', { earned, total: info.badges.length }))),
+      h('div', { class: 'pb-grid badge-grid' }, ...info.badges.map(badgeItem)));
 
-    h('section', { class: 'card' },
-      h('h2', {}, t('progress.badges'), h('span', { class: 'muted' }, ` ${earned}/${info.badges.length}`)),
-      h('ul', { class: 'badges' }, ...info.badges.map((b) => h('li', { class: `badge${b.earned ? ' earned' : ''}`, title: t(`badge.${b.id}.hint`) },
-        h('span', { class: 'badge-icon', 'aria-hidden': 'true' }, b.icon),
-        h('strong', {}, t(`badge.${b.id}`)),
-        h('span', { class: 'muted small' }, t(`badge.${b.id}.hint`)))))));
+    replace(root, h('div', { class: 'stack-5' }, stats, chartCard, badgesCard));
+
+    if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
+  };
+
+  paint();
 }

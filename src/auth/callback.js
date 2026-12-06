@@ -1,8 +1,12 @@
-/* auth/callback.html: the redirect target of the Hub sign-in. Checks the state, exchanges the code (PKCE), then returns to
-   the page the user wanted. Every failure is shown here with a link back; nothing is sent to the server before the state check. */
-import { t } from '../core/i18n.js';
+/* auth/callback.html: the redirect target of the Hub sign-in. The logic is in src/platform/callback.js; this page only shows
+   the outcome (or goes back to the app). */
+import 'shared-style-lib/pebble/styles.css';
+import '../app.css';
+import { initLanguage, t } from '../core/i18n.js';
+import { completeSignIn } from '../platform/callback.js';
+import { DEFAULT_HUB_URL } from '../platform/oauth.js';
+import { initAppTheme } from '../ui/theme.js';
 import { SupabaseClient } from '../services/supabase.js';
-import { DEFAULT_HUB_URL, finishSignIn, redirectUriFor } from './oauth.js';
 
 const BASE = import.meta.env.BASE_URL;
 const $ = (id) => document.getElementById(id);
@@ -17,24 +21,25 @@ function show(title, text, link) {
 }
 
 async function main() {
+  initAppTheme();
+  initLanguage();
   const { supabaseUrl, supabaseKey, oauthClientId = '', hubUrl } = window.APP_CONFIG || {};
   document.title = t('app.title');
   $('sso-app').textContent = '🍎 ' + t('app.title');
   $('sso-title').textContent = t('sso.loading');
 
   const client = new SupabaseClient({ url: supabaseUrl, key: supabaseKey, oauthClientId });
-  const result = await finishSignIn({
-    params: new URLSearchParams(location.search),
+  const outcome = await completeSignIn({
     client,
+    params: new URLSearchParams(location.search),
     storage: sessionStorage,
-    redirectUri: redirectUriFor(location.origin, BASE),
+    origin: location.origin,
     base: BASE,
+    hubUrl: hubUrl || DEFAULT_HUB_URL,
+    t,
   });
-
-  if (result.ok) location.replace(result.returnTo);
-  else if (result.reason === 'denied') show(t('sso.deniedTitle'), t('sso.denied'), { href: hubUrl || DEFAULT_HUB_URL, label: t('sso.backToHub') });
-  else if (result.reason === 'state') show(t('sso.failedTitle'), t('sso.stateError'), { href: BASE, label: t('sso.backToApp') });
-  else show(t('sso.failedTitle'), t('sso.error', { message: result.message || '' }), { href: BASE, label: t('sso.backToApp') });
+  if (outcome.redirect) location.replace(outcome.redirect);
+  else show(outcome.title, outcome.text, outcome.link);
 }
 
 main();

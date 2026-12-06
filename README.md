@@ -25,15 +25,31 @@ Track what you eat and your weight, and stay motivated on the way to your goal. 
 
 Without an account the app works fully, on one device. Signing in with your Hub account turns on the sync between devices.
 
-The sign-in is the same as in the other apps of the platform: OAuth 2.1 authorization code + PKCE (S256) through the Supabase OAuth server, whose consent page is the Hub (`src/auth/`). The access rule is the token's `app_access` claim: the app needs a `food-tracking` entry, otherwise the app stays local and says so in Settings. There is no password form here: accounts live on the Hub.
+The sign-in is the same as in the other apps of the platform: OAuth 2.1 authorization code + PKCE (S256) through the Supabase OAuth server, whose consent page is the Hub (`src/auth/`). The access rule is the token's `app_access` claim: the app needs a `food` entry, otherwise the app stays local and says so in Settings. There is no password form here: accounts live on the Hub.
 
-Sync (`src/services/sync.js`): each record (meal, weigh-in, profile) carries an `updatedAt`; a sync pulls what is newer on the server, merges (newest wins, deletions travel as tombstones) and pushes the local changes. Remote storage is the `food_tracking.records` table of `supabase/schema.sql`, protected by row-level security (own rows only, and `food-tracking` in `app_access`).
+Sync (`src/services/sync.js`): each record (meal, weigh-in, profile) carries an `updatedAt`; a sync pulls what is newer on the server, merges (newest wins, deletions travel as tombstones) and pushes the local changes. Remote storage is the `food_tracking.records` table of `supabase/schema.sql`, protected by row-level security (own rows only, and the `food` app in `app_access`).
 
-### One-time platform setup
+### Database and platform setup
 
-1. Run `supabase/schema.sql` in the Supabase SQL editor, then add `food_tracking` to *Settings → API → Exposed schemas*.
-2. Register the app on the Hub: an OAuth client with the redirect URIs below, and the `food-tracking` entry in the `app_access` claim of the users allowed to use it.
-3. Put the client id (public) in `public/config.js` → `oauthClientId`. While it is empty the sign-in button is replaced by a "not configured" note.
+Food Tracking has no project of its own: it lives in the **shared platform Supabase project**, one schema per app. Its schema `food_tracking` is created by `supabase/schema.sql`, which is idempotent and checks first that the platform schema (`public.has_app`, `public.app_role`) is there.
+
+1. Make sure the platform schema is applied to the project (done once, from the platform repo).
+2. Create `.env` from `.env.example` (`SUPABASE_URL`, `SUPABASE_DB_PASSWORD`, and `SUPABASE_DB_HOST` / `SUPABASE_DB_USER` if you use the pooler), then run:
+   ```bash
+   yarn db:setup              # applies supabase/schema.sql
+   yarn db:setup --dry-run    # only prints which file would be applied (no .env needed)
+   ```
+   The same runs in CI (`.github/workflows/db.yml`, on a push to `dev` that touches `supabase/**`, environment `core-db`).
+3. Expose the schema: *Settings → API → Exposed schemas* → add `food_tracking`.
+4. Register the app in the platform registry: an entry `food`. From the platform repo run `app:add food`, then give the `food` entry in `app_access` to the users allowed to use it.
+5. Register the Hub OAuth client with the redirect URIs below. Its public id goes into the app configuration (see `public/config.js`); while it is empty the sign-in shows a "not configured" note.
+
+Tables and functions in `food_tracking`:
+
+- `records`: the synced data above (RLS: own rows and the `food` app).
+- `connections`: the Withings tokens. Closed to the browser (RLS on, no policy, no grants to `anon` or `authenticated`); only the Edge Functions use it with the service role.
+- `my_connections()`: what the Connections screen reads (no tokens).
+- `keepalive()` and `delete_account_data(uid)`: called by the platform (keep-alive, and account deletion).
 
 Redirect URIs to register:
 
@@ -41,6 +57,18 @@ Redirect URIs to register:
 - `http://localhost:5173/food-tracking/auth/callback.html` (`yarn dev`)
 
 `public/config.js` holds public values only (project URL, publishable key, client id, Hub URL).
+
+### Withings (weight import)
+
+The connection is optional. Connecting Withings imports the whole weigh-in history (weight, and fat and muscle mass when present) as records, and keeps them in sync; disconnecting keeps what was imported. Everything runs in Edge Functions (`supabase/functions/`, see its README), so no secret reaches the browser.
+
+One-time setup:
+
+1. In the Withings developer portal, create the app (scope `user.metrics`) with this redirect URI, exactly:
+   `https://<project-ref>.supabase.co/functions/v1/withings-callback`
+2. Set the function secrets on the project (never in the repo):
+   `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `STATE_SECRET` (any long random string), `SITE_URL` (`https://food.tdouillard.fr`).
+3. Deploy the functions: `supabase functions deploy`, or let CI do it by setting the repository variable `DEPLOY_FUNCTIONS` to `true` (with the `core-db` secrets `SUPABASE_PROJECT_REF` and `SUPABASE_ACCESS_TOKEN`).
 
 ## Development
 
@@ -63,7 +91,9 @@ src/
   auth/        PKCE, OAuth flow, access claim, session
   ui/          screens (today, log, weight, progress, settings, welcome) + dom helper + SVG charts
   i18n/        en.js, fr.js
-supabase/schema.sql              remote table + RLS
+supabase/schema.sql              food_tracking schema: records, connections, RLS, functions
+supabase/functions/              Withings Edge Functions (Deno) + shared code
+scripts/                         setup-db.js (yarn db:setup), env.js
 tests/unit/                      vitest
 ```
 

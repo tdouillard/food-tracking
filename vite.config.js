@@ -1,9 +1,9 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-/* Served from https://tdouillard.github.io/food-tracking/. The Hub sign-in comes back to <base>auth/callback.html. */
+/* Served from the root of https://food.tdouillard.fr/ (public/CNAME). The Hub sign-in comes back to auth/callback.html. */
 export default defineConfig({
-  base: '/food-tracking/',
+  base: '/',
   publicDir: 'public',
   build: {
     outDir: 'dist',

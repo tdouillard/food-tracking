@@ -37,7 +37,31 @@ describe('repository', () => {
     await repo.saveWeight('2026-12-06', 80.04);
     await repo.saveWeight('2026-12-06', 79.96);
     await repo.saveWeight('2026-12-05', 81);
-    expect(await repo.listWeights()).toEqual([{ date: '2026-12-05', kg: 81 }, { date: '2026-12-06', kg: 80 }]);
+    expect(await repo.listWeights()).toEqual([{ date: '2026-12-05', kg: 81, source: 'manual' }, { date: '2026-12-06', kg: 80, source: 'manual' }]);
+  });
+
+  it('removes one food from a meal, drops the meal with its last food, and restores it', async () => {
+    const repo = repoWith();
+    const item = (name) => ({ name, grams: 100, per100: { kcal: 100 } });
+    const meal = await repo.saveMeal({ day: '2026-12-06', type: 'lunch', items: [item('a'), item('b')] });
+    const before = await repo.removeMealItem(meal.id, 0);
+    expect((await repo.listMeals())[0].items.map((i) => i.name)).toEqual(['b']);
+    await repo.removeMealItem(meal.id, 0);
+    expect(await repo.listMeals()).toEqual([]);
+    await repo.restoreMeal(before);
+    expect((await repo.listMeals())[0].items).toHaveLength(2);
+  });
+
+  it('keeps one trend value per day: manual beats an imported weigh-in', async () => {
+    const { dailyWeights } = await import('../../src/core/weight.js');
+    const days = dailyWeights([
+      { date: '2026-12-06', kg: 80, source: 'withings', time: '07:00' },
+      { date: '2026-12-06', kg: 81, source: 'manual' },
+      { date: '2026-12-05', kg: 82, source: 'withings', time: '09:00' },
+      { date: '2026-12-05', kg: 83, source: 'withings', time: '07:00' },
+    ]);
+    expect(days.find((d) => d.date === '2026-12-06').kg).toBe(81);
+    expect(days.find((d) => d.date === '2026-12-05').kg).toBe(83);
   });
 
   it('merges remote records by newest updatedAt and never re-notifies', async () => {

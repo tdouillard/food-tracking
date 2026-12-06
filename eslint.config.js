@@ -20,7 +20,7 @@ export default [
     languageOptions: { globals: { self: 'readonly', caches: 'readonly', fetch: 'readonly', URL: 'readonly' } },
   },
   {
-    files: ['vite.config.js', 'vitest.config.js', 'eslint.config.js'],
+    files: ['vite.config.js', 'vitest.config.js', 'eslint.config.js', 'scripts/**/*.js', 'tests/unit/schema.test.js'],
     languageOptions: { globals: { process: 'readonly' } },
   },
 ];

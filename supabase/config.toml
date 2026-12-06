@@ -1,0 +1,17 @@
+# Supabase CLI configuration for the Edge Functions of Food Tracking (the schema lives in schema.sql).
+# Deployed by .github/workflows/db.yml (job `functions`, switched on with the DEPLOY_FUNCTIONS variable).
+
+project_id = "food-tracking"
+
+[functions.withings-authorize]
+verify_jwt = true
+
+# Withings redirects the browser here without a Supabase token: the signed `state` is the check instead.
+[functions.withings-callback]
+verify_jwt = false
+
+[functions.withings-sync]
+verify_jwt = true
+
+[functions.withings-disconnect]
+verify_jwt = true

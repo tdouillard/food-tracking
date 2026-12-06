@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { appAccessOf, decodeJwtPayload, hasAppAccess } from '../../src/auth/access.js';
+import { APP_ID, appAccessOf, decodeJwtPayload, hasAppAccess } from '../../src/auth/access.js';
 import { OAUTH_KEY, beginSignIn, finishSignIn, redirectUriFor, safeReturnTo } from '../../src/auth/oauth.js';
 import { base64url, challengeFor, createState, createVerifier } from '../../src/auth/pkce.js';
 import { createAuth } from '../../src/auth/session.js';
+import { completeSignIn } from '../../src/platform/callback.js';
+import { createPrefs } from '../../src/platform/prefs.js';
 import { SupabaseClient } from '../../src/services/supabase.js';
 
 const memory = () => {
@@ -24,21 +26,21 @@ describe('PKCE', () => {
 });
 
 describe('Hub sign-in', () => {
-  const origin = 'https://tdouillard.github.io';
-  const base = '/food-tracking/';
+  const origin = 'https://food.tdouillard.fr';
+  const base = '/';
 
-  it('builds the redirect URI under the app’s base path', () => {
-    expect(redirectUriFor(origin, base)).toBe('https://tdouillard.github.io/food-tracking/auth/callback.html');
+  it('builds the redirect URI at the root of the app', () => {
+    expect(redirectUriFor(origin, base)).toBe('https://food.tdouillard.fr/auth/callback.html');
   });
 
   it('only returns to same-site paths', () => {
-    expect(safeReturnTo('/food-tracking/#/weight', base)).toBe('/food-tracking/#/weight');
+    expect(safeReturnTo('/#/weight', base)).toBe('/#/weight');
     for (const bad of ['https://evil.test', '//evil.test', '/\\evil', undefined, 5]) expect(safeReturnTo(bad, base)).toBe(base);
   });
 
   it('starts a sign-in: stores verifier and state, sends only the challenge', async () => {
     const storage = memory();
-    const url = new URL(await beginSignIn({ supabaseUrl: 'https://p.supabase.co/', clientId: 'cid', origin, base, returnTo: '/food-tracking/#/log', storage }));
+    const url = new URL(await beginSignIn({ supabaseUrl: 'https://p.supabase.co/', clientId: 'cid', origin, base, returnTo: '/#/log', storage }));
     const pending = JSON.parse(storage.getItem(OAUTH_KEY));
     expect(url.origin + url.pathname).toBe('https://p.supabase.co/auth/v1/oauth/authorize');
     expect(url.searchParams.get('client_id')).toBe('cid');
@@ -47,7 +49,7 @@ describe('Hub sign-in', () => {
     expect(url.searchParams.get('state')).toBe(pending.state);
     expect(url.searchParams.get('code_challenge')).toBe(await challengeFor(pending.verifier));
     expect(url.toString()).not.toContain(pending.verifier);
-    expect(pending.returnTo).toBe('/food-tracking/#/log');
+    expect(pending.returnTo).toBe('/#/log');
   });
 
   const setup = async (exchange) => {
@@ -83,14 +85,32 @@ describe('Hub sign-in', () => {
     s = await setup(async () => { throw new Error('bad code'); });
     expect(await finishSignIn({ params: new URLSearchParams({ code: 'x', state: s.pending.state }), client: s.client, storage: s.storage, redirectUri: 'r', base })).toMatchObject({ reason: 'error', message: 'bad code' });
   });
+
+  it('turns the outcome into a redirect or a message with a link', async () => {
+    const t = (key) => key;
+    const storage = memory();
+    const client = { exchangeCode: async () => ({}) };
+    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, returnTo: '/#/weight', storage });
+    const state = JSON.parse(storage.getItem(OAUTH_KEY)).state;
+    const ok = await completeSignIn({ client, params: new URLSearchParams({ code: 'c', state }), storage, origin, base, t });
+    expect(ok).toEqual({ redirect: '/#/weight' });
+
+    const deniedStorage = memory();
+    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, storage: deniedStorage });
+    const deniedState = JSON.parse(deniedStorage.getItem(OAUTH_KEY)).state;
+    const denied = await completeSignIn({ client, params: new URLSearchParams({ error: 'access_denied', state: deniedState }), storage: deniedStorage, origin, base, hubUrl: 'https://hub.tdouillard.fr/', t });
+    expect(denied.link).toEqual({ href: 'https://hub.tdouillard.fr/', label: 'sso.backToHub' });
+    expect(denied.title).toBe('sso.deniedTitle');
+  });
 });
 
 describe('app access', () => {
   it('reads the app_access claim and tolerates garbage', () => {
+    expect(APP_ID).toBe('food');
     expect(decodeJwtPayload('nope')).toBeNull();
     expect(appAccessOf('a.b')).toEqual({});
-    expect(appAccessOf(jwt({ app_access: ['food-tracking'] }))).toEqual({});
-    expect(hasAppAccess(jwt({ app_access: { 'food-tracking': 'member' } }))).toBe(true);
+    expect(appAccessOf(jwt({ app_access: ['food'] }))).toEqual({});
+    expect(hasAppAccess(jwt({ app_access: { food: 'member' } }))).toBe(true);
     expect(hasAppAccess(jwt({ app_access: { expenses: 'member' } }))).toBe(false);
   });
 });
@@ -136,6 +156,26 @@ describe('Supabase client (Hub session)', () => {
     expect(calls.at(-1).opts.headers['Content-Profile']).toBe('food_tracking');
   });
 
+  it('takes a REST path with or without the /rest/v1 prefix, and a schema per call', async () => {
+    const session = { access_token: 'tok', refresh_token: 'r', expires_at: 9e9, user: { id: 'u1' } };
+    const { c, calls } = make(() => json(200, []), session);
+    await c.rest('/records?select=id');
+    await c.rest('/rest/v1/rpc/my_connections', { method: 'POST', body: {}, schema: 'other' });
+    expect(calls[0].url).toBe('https://p.supabase.co/rest/v1/records?select=id');
+    expect(calls[1].url).toBe('https://p.supabase.co/rest/v1/rpc/my_connections');
+    expect(calls[1].opts.headers['Content-Profile']).toBe('other');
+    expect(JSON.parse(calls[1].opts.body)).toEqual({});
+  });
+
+  it('calls an Edge Function under /functions/v1 with the user token', async () => {
+    const session = { access_token: 'tok', refresh_token: 'r', expires_at: 9e9, user: { id: 'u1' } };
+    const { c, calls } = make(() => json(200, { ok: true }), session);
+    expect(await c.functions('withings-sync', { method: 'POST', body: { a: 1 } })).toEqual({ ok: true });
+    expect(calls[0].url).toBe('https://p.supabase.co/functions/v1/withings-sync');
+    expect(calls[0].opts.headers.Authorization).toBe('Bearer tok');
+    expect(JSON.parse(calls[0].opts.body)).toEqual({ a: 1 });
+  });
+
   it('turns a network failure into a readable error', async () => {
     const c = new SupabaseClient({ url: 'https://p', key: 'k', storage: memory(), fetchFn: async () => { throw new TypeError('fail'); } });
     c.session = { access_token: 't', refresh_token: 'r', expires_at: 9e9, user: {} };
@@ -144,7 +184,7 @@ describe('Supabase client (Hub session)', () => {
 });
 
 describe('auth session', () => {
-  const token = jwt({ app_access: { 'food-tracking': 'member' } });
+  const token = jwt({ app_access: { food: 'member' } });
   const clientWith = (session, oauthClientId = 'cid') => ({ url: 'https://p.supabase.co', oauthClientId, session, user: session?.user ?? null, signOut: async () => {} });
 
   it('has access only when signed in with the app in the token', () => {
@@ -161,9 +201,26 @@ describe('auth session', () => {
   it('redirects to the authorize endpoint and returns to the current page afterwards', async () => {
     const storage = memory();
     let went = '';
-    const auth = createAuth(clientWith(null), { location: { origin: 'https://tdouillard.github.io', pathname: '/food-tracking/', search: '', hash: '#/weight', assign: (u) => { went = u; } }, sessionStore: storage, base: '/food-tracking/' });
+    const auth = createAuth(clientWith(null), { location: { origin: 'https://food.tdouillard.fr', pathname: '/', search: '', hash: '#/weight', assign: (u) => { went = u; } }, sessionStore: storage, base: '/' });
     await auth.signIn();
     expect(went).toContain('https://p.supabase.co/auth/v1/oauth/authorize?');
-    expect(JSON.parse(storage.getItem(OAUTH_KEY)).returnTo).toBe('/food-tracking/#/weight');
+    expect(JSON.parse(storage.getItem(OAUTH_KEY)).returnTo).toBe('/#/weight');
+  });
+
+  it('builds the Hub account page link, with the return address encoded', () => {
+    const auth = createAuth(clientWith(null), { hubUrl: 'https://hub.tdouillard.fr', location: { href: 'https://food.tdouillard.fr/#/settings' } });
+    expect(auth.accountUrl()).toBe('https://hub.tdouillard.fr/account?return=' + encodeURIComponent('https://food.tdouillard.fr/#/settings'));
+  });
+});
+
+describe('preferences', () => {
+  it('stores language and theme under the keys the app gives', () => {
+    const storage = memory();
+    const prefs = createPrefs({ storage, langKey: 'food-tracking.lang', themeKey: 'food-tracking.theme' });
+    expect(prefs.getLang()).toBeNull();
+    prefs.setLang('fr');
+    prefs.setTheme('dark');
+    expect(storage.getItem('food-tracking.lang')).toBe('fr');
+    expect(prefs.getTheme()).toBe('dark');
   });
 });

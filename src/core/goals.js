@@ -35,12 +35,20 @@ export function planFor(profile, weightKg, today) {
   const fat = Math.round((target * 0.25) / 9);
   const carbs = Math.max(0, Math.round((target - protein * 4 - fat * 9) / 4));
 
+  /* The user may override the suggested targets in Settings (`profile.targets`: { kcal, protein, carbs, fat }, any subset). */
+  const own = profile.targets || {};
+  const pick = (value, fallback) => (Number(value) > 0 ? Math.round(Number(value)) : fallback);
+  const suggested = { kcal: target, protein, carbs, fat };
+  const finalTarget = pick(own.kcal, target);
+
   return {
+    suggested,
+    custom: Boolean(own.kcal || own.protein || own.carbs || own.fat),
     maintenance: roundTo10(maintenance),
-    target,
+    target: finalTarget,
     deficit: roundTo10(maintenance) - target,
     weeklyLossKg: floored ? Math.round(((maintenance - target) * 7 / KCAL_PER_KG) * 100) / 100 : weeklyLossKg,
     floored,
-    macros: { protein, carbs, fat },
+    macros: { protein: pick(own.protein, protein), carbs: pick(own.carbs, carbs), fat: pick(own.fat, fat) },
   };
 }

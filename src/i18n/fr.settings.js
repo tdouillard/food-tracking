@@ -1,0 +1,31 @@
+/* Textes français de l’écran Réglages, de l’accueil (premier lancement) et du rappel du soir (les nouvelles clés vont ici). */
+export default {
+  'settings.status': 'Objectifs et préférences',
+  'settings.targets': 'Objectifs quotidiens',
+  'settings.calories': 'Calories',
+  'settings.suggested': 'Suggéré : {value}',
+  'settings.errPositive': 'Saisissez un nombre supérieur à 0.',
+  'settings.floorWarn': 'En dessous de {min} kcal par jour, on passe sous le minimum sûr pour votre profil. N’allez si bas qu’avec l’avis d’un médecin ou d’un diététicien.',
+  'settings.reset': 'Revenir aux valeurs suggérées',
+  'settings.goal': 'Objectif de poids',
+  'settings.goalHint': 'Sert à estimer la date d’arrivée',
+  'settings.weeklyPace': 'Rythme hebdomadaire',
+  'settings.paceCap': 'Limité à 1 % du poids corporel : {max} kg par semaine pour vous',
+  'settings.body': 'Détails corporels',
+  'settings.bodyHint': 'Le sexe, l’âge, la taille et l’activité règlent votre maintenance',
+  'settings.preferences': 'Préférences',
+  'settings.themeHint': 'Clair, sombre ou automatique (suit l’appareil)',
+  'settings.reminder': 'Rappel du soir',
+  'settings.reminderHint': 'Un petit rappel à 18 h 30',
+  'settings.reminderNote': 'Les notifications demandent une appli installée et un navigateur qui autorise les vérifications en arrière-plan. Sinon, le rappel s’affiche à l’ouverture de l’appli.',
+  'settings.reminderOn': 'Rappel activé',
+  'settings.reminderOff': 'Rappel désactivé',
+  'settings.notifDenied': 'Les notifications sont bloquées dans ce navigateur. Le rappel s’affichera tout de même à l’ouverture de l’appli.',
+  'settings.notifUnsupported': 'Ce navigateur ne peut pas afficher de notifications. Le rappel s’affichera à l’ouverture de l’appli.',
+  'settings.wipeAction': 'Supprimer les données',
+
+  'reminder.inApp': 'Bilan du soir : rien n’est encore noté aujourd’hui. Ajoutez ce que vous avez mangé.',
+
+  'welcome.formTitle': 'Votre profil',
+  'welcome.formHint': 'Deux minutes maintenant. Vous pourrez tout modifier plus tard dans les Réglages.',
+};
