@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
     const db = serviceDb();
     const now = new Date().toISOString();
     const previous = await loadConnection(db, uid);
-    await saveTokens(db, uid, tokens, { connected_at: previous ? previous.connected_at : now, last_sync_at: now, imported_count: 0 });
+    /* last_sync_at stays empty until the history is imported: if the import below fails, the next sync fetches everything. */
+    await saveTokens(db, uid, tokens, { connected_at: previous ? previous.connected_at : now, last_sync_at: null, imported_count: 0 });
 
     const groups = await fetchMeasureGroups(tokens.accessToken, 0);
     const written = await saveWeighIns(db, uid, weightRecords(groups));
