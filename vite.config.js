@@ -1,32 +1,20 @@
-import { defineConfig } from "vite";
-import { resolve } from "path";
+import { resolve } from 'node:path';
+import { defineConfig } from 'vite';
 
+/* Served from https://tdouillard.github.io/food-tracking/. The Hub sign-in comes back to <base>auth/callback.html. */
 export default defineConfig({
-  // Use relative base so the built index.html loads assets relatively.
-  // This is portable and works when serving dist from any root.
-  base: "/food-tracking/",
-
-  // public/ will be copied to dist/
-  publicDir: "public",
-
+  base: '/food-tracking/',
+  publicDir: 'public',
   build: {
-    outDir: "dist",
-    assetsDir: "assets",
-    sourcemap: false,
+    outDir: 'dist',
     emptyOutDir: true,
+    sourcemap: false,
     rollupOptions: {
       input: {
-        main: resolve(__dirname, "index.html"),
+        main: resolve(import.meta.dirname, 'index.html'),
+        callback: resolve(import.meta.dirname, 'auth/callback.html'),
       },
     },
   },
-
-  css: {
-    devSourcemap: true,
-  },
-
-  server: {
-    port: 5173,
-    open: false,
-  },
+  server: { port: 5173, open: false },
 });

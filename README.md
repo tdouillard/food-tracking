@@ -1,206 +1,73 @@
-[![CI](https://github.com/tdouillard/crossword-puzzle/actions/workflows/ci.yml/badge.svg)](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml)
-[![Coverage](https://codecov.io/gh/tdouillard/food-tracking/branch/dev/graph/badge.svg?token=)](https://codecov.io/gh/tdouillard/food-tracking)
+[![CI](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml/badge.svg)](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml)
 
-# 🍎 Food Tracking Web App
+# 🍎 Food Tracking
 
-Modern, modular Progressive Web App (PWA) to track meals, nutrition, and daily food habits. Focused on speed (Vite), maintainability (component folders with HTML/CSS/JS separation), and user experience (offline, theming, responsive layout).
+Track what you eat and your weight, and stay motivated on the way to your goal. An offline-first PWA (vanilla JS + Vite, no framework) that signs in through the platform **Hub**.
 
-![Food Tracking App Screenshot](docs/screenshot.png)
+![Today screen](docs/today.jpg)
 
----
+## What it does
 
-## ✨ Current Features
+**Plan.** A short onboarding turns your age, height, weight, goal and activity into a daily calorie target (Mifflin-St Jeor, 7 700 kcal per kg of fat) and protein / carbs / fat targets. The pace is yours (0.25 to 1 kg per week) but capped at 1% of body weight per week, and the target never goes below a safe floor (1 200 kcal women, 1 500 kcal men).
 
-### Core
+**Log.** Search OpenFoodFacts (or paste a barcode), re-use a recent food in one tap, or type a quick entry. Meals are grouped as breakfast / lunch / dinner / snacks and you can go back to any day.
 
-- 🍽️ Add meals with multiple products and quantities
-- 🔍 OpenFoodFacts product search integration
-- 📊 Daily / historical statistics (calories, macros, trends)
-- � Meal history with quick sidebar add form
-- 📈 Charts for visual analytics
+**Stay motivated.**
+- A coaching message every day, written to encourage logging and consistency, never guilt. A bad day gets perspective, a very low day gets a nudge to eat enough.
+- Streaks: consecutive days logged, and consecutive days *on target* (75–105% of the target: undereating is not a win).
+- 14 badges (logging streaks, on-target streaks, weigh-ins, 1/3/5/10 kg lost, goal reached).
+- Weight **trend** (exponentially smoothed) next to the raw weigh-ins, the pace in kg/week and the **estimated goal date**, so one heavy morning does not discourage you.
+- 7 / 30 day calorie charts against your target.
 
-### UX & Platform
+**Everything offline.** Data lives in IndexedDB; the service worker keeps the app available without a connection. English and French, light and dark.
 
-- 📱 PWA (installable, offline capable, service worker caching)
-- 🎨 Theme system with light/dark toggle + system preference detection
-- ⚡ Fast navigation via lightweight hash router
-- ♻️ Local persistence via custom `StorageService`
-- 🧱 Modular components: each page has its own HTML, CSS, JS
+## Hub sign-in and sync
 
-### Data / Extensibility
+Without an account the app works fully, on one device. Signing in with your Hub account turns on the sync between devices.
 
-- 🗃️ Structured storage abstraction (ready for remote backend)
-- 📄 Import/export (JSON snapshots in repo examples)
-- 🔌 Clean service layer for API integrations (OpenFoodFacts)
+The sign-in is the same as in the other apps of the platform: OAuth 2.1 authorization code + PKCE (S256) through the Supabase OAuth server, whose consent page is the Hub (`src/auth/`). The access rule is the token's `app_access` claim: the app needs a `food-tracking` entry, otherwise the app stays local and says so in Settings. There is no password form here: accounts live on the Hub.
 
----
+Sync (`src/services/sync.js`): each record (meal, weigh-in, profile) carries an `updatedAt`; a sync pulls what is newer on the server, merges (newest wins, deletions travel as tombstones) and pushes the local changes. Remote storage is the `food_tracking.records` table of `supabase/schema.sql`, protected by row-level security (own rows only, and `food-tracking` in `app_access`).
 
-## 🗂️ Project Structure (Simplified)
+### One-time platform setup
+
+1. Run `supabase/schema.sql` in the Supabase SQL editor, then add `food_tracking` to *Settings → API → Exposed schemas*.
+2. Register the app on the Hub: an OAuth client with the redirect URIs below, and the `food-tracking` entry in the `app_access` claim of the users allowed to use it.
+3. Put the client id (public) in `public/config.js` → `oauthClientId`. While it is empty the sign-in button is replaced by a "not configured" note.
+
+Redirect URIs to register:
+
+- `https://tdouillard.github.io/food-tracking/auth/callback.html`
+- `http://localhost:5173/food-tracking/auth/callback.html` (`yarn dev`)
+
+`public/config.js` holds public values only (project URL, publishable key, client id, Hub URL).
+
+## Development
+
+```bash
+yarn install
+yarn dev          # http://localhost:5173/food-tracking/
+yarn lint
+yarn test:run     # unit tests (vitest + jsdom)
+yarn build        # → dist/, base path /food-tracking/
+```
+
+### Layout
 
 ```
+index.html, auth/callback.html   entry points (the callback finishes the Hub sign-in)
+public/                          config.js, manifest, service worker, icons
 src/
-   main.js                # App bootstrap
-   style.css              # Global styles & theme variables
-   components/
-      App.js               # Root app (routing + layout + theme toggle)
-      HomePage/
-         HomePage.html
-         HomePage.css
-         HomePage.js
-      AddMealPage/
-         AddMealPage.html
-         AddMealPage.css
-         AddMealPage.js
-      MealHistoryPage/
-         MealHistoryPage.html
-         MealHistoryPage.css
-         MealHistoryPage.js
-      StatsPage/
-         StatsPage.html
-         StatsPage.css
-         StatsPage.js
-      SettingsPage/
-         SettingsPage.html
-         SettingsPage.css
-         SettingsPage.js
-   services/
-      StorageService.js
-      OpenFoodFactsService.js
-   utils/
-      Router.js
-public/
-   manifest.json
-   sw.js
+  core/        pure logic, no DOM: dates, nutrition, goals, weight trend, motivation, insights, i18n
+  services/    repository (IndexedDB records), sync, Supabase client, OpenFoodFacts
+  auth/        PKCE, OAuth flow, access claim, session
+  ui/          screens (today, log, weight, progress, settings, welcome) + dom helper + SVG charts
+  i18n/        en.js, fr.js
+supabase/schema.sql              remote table + RLS
+tests/unit/                      vitest
 ```
 
----
-
-## 🎨 Theming & Dark Mode
-
-All colors and layout tokens use CSS custom properties defined in `style.css`. Dark mode is applied either by system preference (`prefers-color-scheme`) or manually via the toggle (adds `theme-dark` class + optional smooth transitions).
-
-Extended theming instructions & variable reference live in: [`README-THEME.md`](./README-THEME.md)
-
----
-
-## 🚀 Getting Started
-
-### Requirements
-
-- Node.js 18+ recommended (works on 16+)
-
-### Setup
-
-```bash
-git clone https://github.com/tdouillard/food-tracking.git
-cd food-tracking
-npm install
-npm run dev
-```
-
-Visit: http://localhost:3000
-
-### Production
-
-```bash
-npm run build
-npm run preview
-```
-
----
-
-## �️ Scripts
-
-| Command            | Description                                |
-| ------------------ | ------------------------------------------ |
-| `npm run dev`      | Start development server (Vite)            |
-| `npm run build`    | Production build                           |
-| `npm run preview`  | Preview production build locally           |
-| `npm run lint`     | Run ESLint                                 |
-| `npm run lint:fix` | Auto-fix ESLint issues                     |
-| `npm run test`     | Run tests in watch mode (Vitest)           |
-| `npm run test:run` | Run tests once                             |
-| `npm run coverage` | Run tests with coverage report             |
-
----
-
-## �📖 Usage Overview
-
-### Add a Meal
-
-1. Go to Add Meal
-2. Search products (OpenFoodFacts)
-3. Set quantity / portion
-4. Add multiple items
-5. Save & view aggregated nutrition
-
-### View Stats
-
-1. Open Statistics
-2. Review charts (macros, calories, counts)
-3. Filter by period (planned extension)
-
----
-
-## 🏗️ Tech Stack
-
-- Vite (dev/build)
-- Vanilla ES Modules (no framework overhead)
-- Service Worker (PWA)
-- CSS custom properties for design tokens
-- Simple hash router
-- (Planned) Chart.js integration refinements using theme variables
-
----
-
-## 🔮 Roadmap / TODO
-
-Short-term refactors:
-
-- [ ] Create subcomponents to avoid repeated card HTML markup
-- [x] Add theme toggle (light/dark + transitions)
-- [ ] Replace stats textual labels with icons & add meal image preview
-- [ ] Introduce reusable stat tile component
-
-Feature enhancements:
-
-- [ ] User authentication (session + secure storage abstraction)
-- [ ] Remote sync backend integration
-- [ ] Weight tracker API integration (e.g. Withings) for metabolic insights
-- [ ] Advanced filtering (weekly / monthly aggregation + custom ranges)
-- [ ] High-contrast accessibility theme
-- [ ] Chart color theming (bind to CSS variables)
-
-Data & UX:
-
-- [ ] Drag & drop meal reordering
-- [ ] Duplicating previous meals / templates
-- [ ] Barcode scanning (mobile camera integration)
-
-Infrastructure:
-
-- [ ] Unit tests for services & router
-- [ ] Lighthouse / performance pass
-- [ ] Optional module federation / plugin loader (future)
-
----
-
-## 🤝 Contributing
-
-PRs welcome. Please keep components modular (HTML/CSS/JS grouped). Avoid inline styles; prefer CSS variables. File an issue for larger architectural proposals first.
-
----
-
-## � Privacy
-
-Local-first by default. No analytics. Data only leaves device if a future remote sync feature is explicitly enabled.
-
----
-
-## 📝 License
-
-MIT – see [LICENSE](./LICENSE)
-
----
-
-Built with ❤️ for sustainable, mindful eating.
+Design notes:
+- All text goes into the page through `textContent` (`src/ui/dom.js`): product names from OpenFoodFacts are untrusted.
+- Data written by the previous version (`meal_*` keys, or its JSON export) is migrated on first start and still importable.
+- This is a general estimate, not medical advice.
