@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createConnections } from '../../src/services/connections.js';
 
-/* Fake of the platform client: records each call and answers from a script. */
+/* Fake of the Hub client (hub/kit): records each call and answers from a script. */
 const fakeClient = (answers = {}) => {
   const calls = [];
   return {
@@ -23,7 +23,7 @@ describe('connections service', () => {
       rest: () => [{ provider: 'withings', connected_at: '2026-01-01T00:00:00Z', last_sync_at: '2026-12-06T08:00:00Z', imported_count: '42' }],
     });
     const status = await createConnections({ client }).status();
-    expect(client.rest).toHaveBeenCalledWith('/rest/v1/rpc/my_connections', { method: 'POST', body: {}, schema: 'food_tracking' });
+    expect(client.rest).toHaveBeenCalledWith('/rpc/my_connections', { method: 'POST', body: {}, schema: 'food_tracking' });
     expect(status).toEqual({
       withings: { connected: true, connectedAt: '2026-01-01T00:00:00Z', lastSyncAt: '2026-12-06T08:00:00Z', importedCount: 42 },
     });

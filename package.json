@@ -32,6 +32,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
+    "hub": "github:tdouillard/hub#kit-v0.2.0",
     "idb-keyval": "^6.2.2",
     "shared-style-lib": "github:tdouillard/shared-style-lib#semver:^0.4.0"
   }

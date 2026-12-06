@@ -1,11 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APP_ID, appAccessOf, decodeJwtPayload, hasAppAccess } from '../../src/auth/access.js';
-import { OAUTH_KEY, beginSignIn, finishSignIn, redirectUriFor, safeReturnTo } from '../../src/auth/oauth.js';
-import { base64url, challengeFor, createState, createVerifier } from '../../src/auth/pkce.js';
-import { createAuth } from '../../src/auth/session.js';
-import { completeSignIn } from '../../src/platform/callback.js';
-import { createPrefs } from '../../src/platform/prefs.js';
-import { SupabaseClient } from '../../src/services/supabase.js';
+import {
+  DEFAULT_HUB_URL, appAccessOf, base64url, beginSignIn, challengeFor, createState, createVerifier, decodeJwtPayload,
+  handleCallback, hasApp, redirectUriFor, safeReturnTo,
+} from 'hub/kit';
+import { APP_ID, OAUTH_STORAGE_KEY, createAuth } from '../../src/auth/session.js';
+import { SESSION_KEY, SupabaseClient } from '../../src/services/supabase.js';
 
 const memory = () => {
   const m = new Map();
@@ -13,6 +14,7 @@ const memory = () => {
 };
 const json = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
 const jwt = (payload) => `h.${btoa(JSON.stringify(payload)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.s`;
+const readRepoFile = (path) => readFileSync(resolve(import.meta.dirname, '../..', path), 'utf8');
 
 describe('PKCE', () => {
   it('matches the RFC 7636 example', async () => {
@@ -38,10 +40,10 @@ describe('Hub sign-in', () => {
     for (const bad of ['https://evil.test', '//evil.test', '/\\evil', undefined, 5]) expect(safeReturnTo(bad, base)).toBe(base);
   });
 
-  it('starts a sign-in: stores verifier and state, sends only the challenge', async () => {
+  it('starts a sign-in under the app key: stores verifier and state, sends only the challenge', async () => {
     const storage = memory();
-    const url = new URL(await beginSignIn({ supabaseUrl: 'https://p.supabase.co/', clientId: 'cid', origin, base, returnTo: '/#/log', storage }));
-    const pending = JSON.parse(storage.getItem(OAUTH_KEY));
+    const url = new URL(await beginSignIn({ supabaseUrl: 'https://p.supabase.co/', clientId: 'cid', origin, base, returnTo: '/#/log', storage, storageKey: OAUTH_STORAGE_KEY }));
+    const pending = JSON.parse(storage.getItem(OAUTH_STORAGE_KEY));
     expect(url.origin + url.pathname).toBe('https://p.supabase.co/auth/v1/oauth/authorize');
     expect(url.searchParams.get('client_id')).toBe('cid');
     expect(url.searchParams.get('redirect_uri')).toBe(redirectUriFor(origin, base));
@@ -54,53 +56,61 @@ describe('Hub sign-in', () => {
 
   const setup = async (exchange) => {
     const storage = memory();
-    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, storage });
-    const pending = JSON.parse(storage.getItem(OAUTH_KEY));
+    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, storage, storageKey: OAUTH_STORAGE_KEY });
+    const pending = JSON.parse(storage.getItem(OAUTH_STORAGE_KEY));
     const client = { exchangeCode: exchange || (async () => ({})) };
     return { storage, pending, client };
   };
+  const finish = (s, params) => handleCallback({ params, client: s.client, storage: s.storage, redirectUri: 'r', base, storageKey: OAUTH_STORAGE_KEY });
 
   it('exchanges the code with the verifier and clears the pending sign-in', async () => {
     let args;
-    const { storage, pending, client } = await setup(async (a) => { args = a; });
-    const result = await finishSignIn({ params: new URLSearchParams({ code: 'abc', state: pending.state }), client, storage, redirectUri: 'r', base });
-    expect(result).toEqual({ ok: true, returnTo: base });
-    expect(args).toEqual({ code: 'abc', verifier: pending.verifier, redirectUri: 'r' });
-    expect(storage.getItem(OAUTH_KEY)).toBeNull();
+    const s = await setup(async (a) => { args = a; });
+    const result = await finish(s, new URLSearchParams({ code: 'abc', state: s.pending.state }));
+    expect(result).toMatchObject({ ok: true, returnTo: base });
+    expect(args).toEqual({ code: 'abc', verifier: s.pending.verifier, redirectUri: 'r' });
+    expect(s.storage.getItem(OAUTH_STORAGE_KEY)).toBeNull();
   });
 
   it('refuses a wrong or missing state before contacting the server', async () => {
     let called = false;
-    const { storage, client } = await setup(async () => { called = true; });
-    expect((await finishSignIn({ params: new URLSearchParams({ code: 'abc', state: 'other' }), client, storage, redirectUri: 'r', base })).reason).toBe('state');
-    expect((await finishSignIn({ params: new URLSearchParams({ code: 'abc' }), client, storage, redirectUri: 'r', base })).reason).toBe('state');
+    const s = await setup(async () => { called = true; });
+    expect((await finish(s, new URLSearchParams({ code: 'abc', state: 'other' }))).reason).toBe('state');
+    expect((await finish(s, new URLSearchParams({ code: 'abc' }))).reason).toBe('state');
     expect(called).toBe(false);
   });
 
   it('reports a refusal by the Hub and other failures', async () => {
     let s = await setup();
-    expect((await finishSignIn({ params: new URLSearchParams({ error: 'access_denied', state: s.pending.state }), client: s.client, storage: s.storage, redirectUri: 'r', base })).reason).toBe('denied');
+    expect((await finish(s, new URLSearchParams({ error: 'access_denied', state: s.pending.state }))).reason).toBe('denied');
     s = await setup();
-    expect(await finishSignIn({ params: new URLSearchParams({ error: 'server_error', error_description: 'boom', state: s.pending.state }), client: s.client, storage: s.storage, redirectUri: 'r', base })).toMatchObject({ reason: 'error', message: 'boom' });
+    expect(await finish(s, new URLSearchParams({ error: 'server_error', error_description: 'boom', state: s.pending.state }))).toMatchObject({ reason: 'error', message: 'boom' });
     s = await setup(async () => { throw new Error('bad code'); });
-    expect(await finishSignIn({ params: new URLSearchParams({ code: 'x', state: s.pending.state }), client: s.client, storage: s.storage, redirectUri: 'r', base })).toMatchObject({ reason: 'error', message: 'bad code' });
+    expect(await finish(s, new URLSearchParams({ code: 'x', state: s.pending.state }))).toMatchObject({ ok: false, reason: 'error', message: 'bad code' });
   });
 
-  it('turns the outcome into a redirect or a message with a link', async () => {
-    const t = (key) => key;
+  it('brings the user back to the page the sign-in started on', async () => {
     const storage = memory();
-    const client = { exchangeCode: async () => ({}) };
-    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, returnTo: '/#/weight', storage });
-    const state = JSON.parse(storage.getItem(OAUTH_KEY)).state;
-    const ok = await completeSignIn({ client, params: new URLSearchParams({ code: 'c', state }), storage, origin, base, t });
-    expect(ok).toEqual({ redirect: '/#/weight' });
+    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, returnTo: '/#/weight', storage, storageKey: OAUTH_STORAGE_KEY });
+    const { state } = JSON.parse(storage.getItem(OAUTH_STORAGE_KEY));
+    const result = await handleCallback({ params: `?code=c&state=${state}`, client: { exchangeCode: async () => ({}) }, storage, redirectUri: 'r', base, storageKey: OAUTH_STORAGE_KEY });
+    expect(result).toMatchObject({ ok: true, returnTo: '/#/weight' });
+  });
 
-    const deniedStorage = memory();
-    await beginSignIn({ supabaseUrl: 'https://p.supabase.co', clientId: 'cid', origin, base, storage: deniedStorage });
-    const deniedState = JSON.parse(deniedStorage.getItem(OAUTH_KEY)).state;
-    const denied = await completeSignIn({ client, params: new URLSearchParams({ error: 'access_denied', state: deniedState }), storage: deniedStorage, origin, base, hubUrl: 'https://hub.tdouillard.fr/', t });
-    expect(denied.link).toEqual({ href: 'https://hub.tdouillard.fr/', label: 'sso.backToHub' });
-    expect(denied.title).toBe('sso.deniedTitle');
+  it('keeps the app config and the callback page on the storage keys the app reads', () => {
+    const win = {};
+    new Function('window', readRepoFile('public/config.js'))(win);
+    expect(win.APP_CONFIG).toMatchObject({
+      oauthClientId: 'f0912f0f-2278-49bd-aaf7-b19a6e62c6f8',
+      hubUrl: DEFAULT_HUB_URL,
+      storageKey: SESSION_KEY,
+      oauthStorageKey: OAUTH_STORAGE_KEY,
+    });
+    const callback = readRepoFile('auth/callback.html');
+    expect(callback).toContain("from 'hub/kit'");
+    expect(callback).toContain('handleCallback(');
+    expect(callback).toContain('../config.js');
+    expect(callback).not.toMatch(/await import\(/);
   });
 });
 
@@ -110,8 +120,8 @@ describe('app access', () => {
     expect(decodeJwtPayload('nope')).toBeNull();
     expect(appAccessOf('a.b')).toEqual({});
     expect(appAccessOf(jwt({ app_access: ['food'] }))).toEqual({});
-    expect(hasAppAccess(jwt({ app_access: { food: 'member' } }))).toBe(true);
-    expect(hasAppAccess(jwt({ app_access: { expenses: 'member' } }))).toBe(false);
+    expect(hasApp(jwt({ app_access: { food: 'member' } }), APP_ID)).toBe(true);
+    expect(hasApp(jwt({ app_access: { expenses: 'member' } }), APP_ID)).toBe(false);
   });
 });
 
@@ -123,6 +133,12 @@ describe('Supabase client (Hub session)', () => {
     if (session) c.session = session;
     return { c, calls, storage };
   };
+
+  it('uses the app schema and the app session key by default', () => {
+    const { c } = make(() => json(200, []));
+    expect(c.schema).toBe('food_tracking');
+    expect(c.storageKey).toBe(SESSION_KEY);
+  });
 
   it('exchanges the code at the OAuth token endpoint and keeps an OAuth session', async () => {
     const { c, calls, storage } = make(() => json(200, { access_token: 'a', refresh_token: 'r', expires_in: 900, user: { id: 'u1' } }));
@@ -156,11 +172,11 @@ describe('Supabase client (Hub session)', () => {
     expect(calls.at(-1).opts.headers['Content-Profile']).toBe('food_tracking');
   });
 
-  it('takes a REST path with or without the /rest/v1 prefix, and a schema per call', async () => {
+  it('takes a REST path under /rest/v1, and a schema per call', async () => {
     const session = { access_token: 'tok', refresh_token: 'r', expires_at: 9e9, user: { id: 'u1' } };
     const { c, calls } = make(() => json(200, []), session);
     await c.rest('/records?select=id');
-    await c.rest('/rest/v1/rpc/my_connections', { method: 'POST', body: {}, schema: 'other' });
+    await c.rest('/rpc/my_connections', { method: 'POST', body: {}, schema: 'other' });
     expect(calls[0].url).toBe('https://p.supabase.co/rest/v1/records?select=id');
     expect(calls[1].url).toBe('https://p.supabase.co/rest/v1/rpc/my_connections');
     expect(calls[1].opts.headers['Content-Profile']).toBe('other');
@@ -179,6 +195,7 @@ describe('Supabase client (Hub session)', () => {
   it('turns a network failure into a readable error', async () => {
     const c = new SupabaseClient({ url: 'https://p', key: 'k', storage: memory(), fetchFn: async () => { throw new TypeError('fail'); } });
     c.session = { access_token: 't', refresh_token: 'r', expires_at: 9e9, user: {} };
+    await expect(c.rest('/x')).rejects.toMatchObject({ code: 'network' });
     await expect(c.rest('/x')).rejects.toThrow(/network/i);
   });
 });
@@ -191,6 +208,7 @@ describe('auth session', () => {
     expect(createAuth(clientWith(null)).hasAccess).toBe(false);
     expect(createAuth(clientWith({ access_token: jwt({ app_access: {} }), user: { id: 'u' } })).hasAccess).toBe(false);
     expect(createAuth(clientWith({ access_token: token, user: { id: 'u' } })).hasAccess).toBe(true);
+    expect(createAuth(clientWith({ access_token: jwt({ app_access: { food: 'admin' } }), user: { id: 'u' } })).role).toBe('admin');
   });
 
   it('offers the Hub sign-in only when a client id is configured', () => {
@@ -204,23 +222,86 @@ describe('auth session', () => {
     const auth = createAuth(clientWith(null), { location: { origin: 'https://food.tdouillard.fr', pathname: '/', search: '', hash: '#/weight', assign: (u) => { went = u; } }, sessionStore: storage, base: '/' });
     await auth.signIn();
     expect(went).toContain('https://p.supabase.co/auth/v1/oauth/authorize?');
-    expect(JSON.parse(storage.getItem(OAUTH_KEY)).returnTo).toBe('/#/weight');
+    expect(JSON.parse(storage.getItem(OAUTH_STORAGE_KEY)).returnTo).toBe('/#/weight');
   });
 
-  it('builds the Hub account page link, with the return address encoded', () => {
-    const auth = createAuth(clientWith(null), { hubUrl: 'https://hub.tdouillard.fr', location: { href: 'https://food.tdouillard.fr/#/settings' } });
-    expect(auth.accountUrl()).toBe('https://hub.tdouillard.fr/account?return=' + encodeURIComponent('https://food.tdouillard.fr/#/settings'));
+  it('cannot start a sign-in without a client id', async () => {
+    const auth = createAuth(clientWith(null, ''), { location: { origin: 'https://food.tdouillard.fr', pathname: '/', search: '', hash: '', assign: () => {} }, sessionStore: memory() });
+    await expect(auth.signIn()).rejects.toThrow('no OAuth client id');
   });
-});
 
-describe('preferences', () => {
-  it('stores language and theme under the keys the app gives', () => {
-    const storage = memory();
-    const prefs = createPrefs({ storage, langKey: 'food-tracking.lang', themeKey: 'food-tracking.theme' });
-    expect(prefs.getLang()).toBeNull();
-    prefs.setLang('fr');
-    prefs.setTheme('dark');
-    expect(storage.getItem('food-tracking.lang')).toBe('fr');
-    expect(prefs.getTheme()).toBe('dark');
+  it('builds the Hub account page link, with the return path encoded', () => {
+    const auth = createAuth(clientWith(null), { hubUrl: 'https://hub.tdouillard.fr', location: { origin: 'https://food.tdouillard.fr', pathname: '/', search: '', hash: '#/settings', assign: () => {} } });
+    expect(auth.accountUrl()).toBe('https://hub.tdouillard.fr/account?return=' + encodeURIComponent('/#/settings'));
+  });
+
+  describe('signing out', () => {
+    const SIGNED_IN = { access_token: token, refresh_token: 'r', expires_at: 9e9, user: { id: 'u1', email: 'a@b.c' } };
+    const setupSignOut = ({ oauthClientId = 'cid', logoutFails = false } = {}) => {
+      const storage = memory();
+      const sessionStore = memory();
+      const calls = [];
+      const client = new SupabaseClient({
+        url: 'https://p.supabase.co',
+        key: 'pk',
+        oauthClientId,
+        storage,
+        now: () => 1_000_000,
+        fetchFn: async (url) => {
+          calls.push(url);
+          if (logoutFails) throw new TypeError('offline');
+          return json(200, {});
+        },
+      });
+      client.session = SIGNED_IN;
+      storage.setItem(SESSION_KEY, JSON.stringify(SIGNED_IN));
+      const visits = [];
+      const auth = createAuth(client, {
+        hubUrl: 'https://hub.tdouillard.fr',
+        location: { origin: 'https://food.tdouillard.fr', pathname: '/', search: '', hash: '#/settings', assign: (u) => visits.push(u) },
+        sessionStore,
+      });
+      return { auth, client, storage, sessionStore, calls, visits };
+    };
+
+    it('ends the session here, then sends the browser to the Hub sign-out page, which returns to the app sign-in', async () => {
+      const { auth, storage, sessionStore, calls, visits } = setupSignOut();
+      expect(auth.hasAccess).toBe(true);
+      await auth.signOut();
+
+      expect(auth.signedIn).toBe(false);
+      expect(storage.getItem(SESSION_KEY)).toBeNull();
+      expect(calls).toEqual(['https://p.supabase.co/auth/v1/logout']);
+
+      expect(visits).toHaveLength(1);
+      const target = new URL(visits[0]);
+      expect(target.origin + target.pathname).toBe('https://hub.tdouillard.fr/signout/');
+      const next = new URL(target.searchParams.get('return'));
+      expect(next.origin + next.pathname).toBe('https://p.supabase.co/auth/v1/oauth/authorize');
+      expect(next.searchParams.get('redirect_uri')).toBe('https://food.tdouillard.fr/auth/callback.html');
+      expect(JSON.parse(sessionStore.getItem(OAUTH_STORAGE_KEY)).returnTo).toBe('/');
+    });
+
+    it('never sends the browser to the Hub home after signing out', async () => {
+      const { auth, visits } = setupSignOut();
+      await auth.signOut();
+      expect(visits.map((u) => new URL(u).origin + new URL(u).pathname)).not.toContain('https://hub.tdouillard.fr/');
+      expect(visits.some((u) => /^https:\/\/hub\.tdouillard\.fr\/?$/.test(u))).toBe(false);
+    });
+
+    it('still signs out here when the server cannot be reached', async () => {
+      const { auth, storage, visits } = setupSignOut({ logoutFails: true });
+      await auth.signOut();
+      expect(storage.getItem(SESSION_KEY)).toBeNull();
+      expect(visits).toHaveLength(1);
+    });
+
+    it('without a client id it only clears the session, with no redirect', async () => {
+      const { auth, storage, visits } = setupSignOut({ oauthClientId: '' });
+      await auth.signOut();
+      expect(auth.signedIn).toBe(false);
+      expect(storage.getItem(SESSION_KEY)).toBeNull();
+      expect(visits).toHaveLength(0);
+    });
   });
 });

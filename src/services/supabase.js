@@ -1,11 +1,12 @@
-/* The app's Supabase client: the platform client (src/platform/client.js) with the app's translations for its error messages. */
-import { t } from '../core/i18n.js';
-import { ApiError, SupabaseClient as PlatformClient, profileHeaders } from '../platform/client.js';
+/* The app's Supabase client: the Hub kit's client (`hub/kit`) on this app's schema and session key. The session is kept in
+   localStorage under SESSION_KEY, the same key auth/callback.html writes to (config.js: storageKey). */
+import { SupabaseClient as KitClient } from 'hub/kit';
 
-export { ApiError, profileHeaders };
+export const SCHEMA = 'food_tracking';
+export const SESSION_KEY = 'food-tracking.session';
 
-export class SupabaseClient extends PlatformClient {
+export class SupabaseClient extends KitClient {
   constructor(options) {
-    super({ translate: t, ...options });
+    super({ schema: SCHEMA, storageKey: SESSION_KEY, ...options });
   }
 }

@@ -1,6 +1,6 @@
 /* Connections to other services (Withings). The browser never sees a token: it asks the Edge Functions (supabase/functions)
    to start, sync or drop a connection, and reads back what the database exposes through `food_tracking.my_connections()`.
-   Only two calls of the platform client are used: `client.rest(path, { method, body, schema })` and
+   Only two calls of the Hub client (`hub/kit`) are used: `client.rest(path, { method, body, schema })` and
    `client.functions(name, { method, body })`, which return parsed JSON and throw an Error on a non-2xx answer. */
 
 const WITHINGS_AUTHORIZE_PREFIX = 'https://account.withings.com/';
@@ -11,7 +11,7 @@ export function createConnections({ client }) {
   return {
     /* { withings: { connected, connectedAt, lastSyncAt, importedCount } } for the signed-in user. */
     async status() {
-      const rows = await client.rest('/rest/v1/rpc/my_connections', { method: 'POST', body: {}, schema: 'food_tracking' });
+      const rows = await client.rest('/rpc/my_connections', { method: 'POST', body: {}, schema: 'food_tracking' });
       const row = (Array.isArray(rows) ? rows : []).find((r) => r.provider === 'withings');
       return {
         withings: row

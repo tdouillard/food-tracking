@@ -25,7 +25,7 @@ Track what you eat and your weight, and stay motivated on the way to your goal. 
 
 Without an account the app works fully, on one device. Signing in with your Hub account turns on the sync between devices.
 
-The sign-in is the same as in the other apps of the platform: OAuth 2.1 authorization code + PKCE (S256) through the Supabase OAuth server, whose consent page is the Hub (`src/auth/`). The access rule is the token's `app_access` claim: the app needs a `food` entry, otherwise the app stays local and says so in Settings. There is no password form here: accounts live on the Hub.
+The sign-in is the same as in the other apps of the platform: OAuth 2.1 authorization code + PKCE (S256) through the Supabase OAuth server, whose consent page is the Hub. The app uses the Hub kit (`hub`, pinned to the release tag `kit-v0.2.0`, see `src/auth/session.js` and `src/services/supabase.js`); `auth/callback.html` is the kit's callback page, and `public/config.js` gives it the app's values. Signing out ends the session here and goes through the Hub's sign-out page, which shows the Hub's sign-in card and brings the user back to the app. The access rule is the token's `app_access` claim: the app needs a `food` entry, otherwise the app stays local and says so in Settings. There is no password form here: accounts live on the Hub.
 
 Sync (`src/services/sync.js`): each record (meal, weigh-in, profile) carries an `updatedAt`; a sync pulls what is newer on the server, merges (newest wins, deletions travel as tombstones) and pushes the local changes. Remote storage is the `food_tracking.records` table of `supabase/schema.sql`, protected by row-level security (own rows only, and the `food` app in `app_access`).
 
@@ -53,8 +53,8 @@ Tables and functions in `food_tracking`:
 
 Redirect URIs to register:
 
-- `https://tdouillard.github.io/food-tracking/auth/callback.html`
-- `http://localhost:5173/food-tracking/auth/callback.html` (`yarn dev`)
+- `https://food.tdouillard.fr/auth/callback.html`
+- `http://localhost:5173/auth/callback.html` (`yarn dev`)
 
 `public/config.js` holds public values only (project URL, publishable key, client id, Hub URL).
 
@@ -74,10 +74,10 @@ One-time setup:
 
 ```bash
 yarn install
-yarn dev          # http://localhost:5173/food-tracking/
+yarn dev          # http://localhost:5173/
 yarn lint
 yarn test:run     # unit tests (vitest + jsdom)
-yarn build        # → dist/, base path /food-tracking/
+yarn build        # → dist/, served from the root of https://food.tdouillard.fr/
 ```
 
 ### Layout
@@ -87,8 +87,8 @@ index.html, auth/callback.html   entry points (the callback finishes the Hub sig
 public/                          config.js, manifest, service worker, icons
 src/
   core/        pure logic, no DOM: dates, nutrition, goals, weight trend, motivation, insights, i18n
-  services/    repository (IndexedDB records), sync, Supabase client, OpenFoodFacts
-  auth/        PKCE, OAuth flow, access claim, session
+  services/    repository (IndexedDB records), sync, Supabase client (Hub kit), OpenFoodFacts
+  auth/        session: the Hub kit's sign-in state for this app (app id, storage keys)
   ui/          screens (today, log, weight, progress, settings, welcome) + dom helper + SVG charts
   i18n/        en.js, fr.js
 supabase/schema.sql              food_tracking schema: records, connections, RLS, functions
