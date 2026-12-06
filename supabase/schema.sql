@@ -62,6 +62,8 @@ alter table food_tracking.connections enable row level security;
 revoke all on food_tracking.connections from anon, authenticated;
 grant usage on schema food_tracking to service_role;
 grant select, insert, update, delete on food_tracking.connections to service_role;
+/* The Withings Edge Functions write the imported weigh-ins to the records (service role bypasses RLS but still needs the privilege). */
+grant select, insert, update, delete on food_tracking.records to service_role;
 
 -- What the app shows on the Connections screen: no tokens, only the user's own rows, only for users of the app.
 -- security definer because the table above is closed to `authenticated`; the filter on auth.uid() keeps it per user.
