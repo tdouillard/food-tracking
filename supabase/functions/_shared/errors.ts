@@ -3,7 +3,7 @@ import { json } from './cors.ts';
 import { HttpError } from './auth.ts';
 import { WithingsError } from './withings.ts';
 
-export function failure(req: Request, error: unknown): Response {
+export function errorResponse(req: Request, error: unknown): Response {
   if (error instanceof HttpError) return json(req, { error: error.message }, error.status);
   if (error instanceof WithingsError) {
     console.error('withings', error.status, error.message);
