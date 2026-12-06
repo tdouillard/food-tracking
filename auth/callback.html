@@ -1,24 +1,27 @@
 <!doctype html>
+<!-- Ready-made callback page of the Hub sign-in (copied from hub kit-v0.2.0, kit/callback.html). It finishes the sign-in and
+     goes back to the page the user was on. Changes from the kit's copy: the kit is imported statically (`hub/kit`, bundled by
+     Vite) instead of from `kitUrl`, and the Pebble styles are loaded. The text is in English: change `copy` for other languages.
+     Register https://food.tdouillard.fr/auth/callback.html as the redirect URI of the app's OAuth client on the Hub. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Food Tracking</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signing in…</title>
+  <!-- window.APP_CONFIG (public/config.js): supabaseUrl, supabaseKey, oauthClientId, hubUrl, storageKey, oauthStorageKey. -->
   <script src="../config.js"></script>
-  <script type="module" crossorigin src="/assets/callback-BU2GR6Hp.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/supabase-BGMehTEF.js">
-  <link rel="stylesheet" crossorigin href="/assets/supabase-DGKwabYX.css">
+  <script type="module" crossorigin src="/assets/callback-DYpCDJz4.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/client-LsKQrDko.js">
+  <link rel="stylesheet" crossorigin href="/assets/client-yjBwbE0_.css">
 </head>
 <body class="pb-page">
-  <div class="pb-app">
-    <main class="pb-main callback" role="status" aria-live="polite">
-      <section class="pb-card callback-card">
-        <h1 class="pb-title" id="sso-app"></h1>
-        <h2 class="pb-card__title" id="sso-title"></h2>
-        <p class="pb-small" id="sso-text"></p>
-        <p><a class="pb-btn pb-btn--primary" id="sso-link" href="/"></a></p>
-      </section>
-    </main>
-  </div>
+  <main class="callback pb-main" role="status" aria-live="polite">
+    <section class="card pb-card">
+      <h1 class="pb-title" id="sso-app"></h1>
+      <h2 id="sso-title"></h2>
+      <p id="sso-text"></p>
+      <p><a class="btn pb-btn pb-btn--primary" id="sso-link" href="./"></a></p>
+    </section>
+  </main>
 </body>
 </html>
