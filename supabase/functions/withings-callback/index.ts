@@ -9,6 +9,8 @@ import { verifyState } from '../_shared/withings-map.js';
 const back = (result: 'ok' | 'error') => Response.redirect(`${siteUrl()}/#/connections?withings=${result}`, 302);
 
 Deno.serve(async (req) => {
+  // Withings checks the registered URL with a HEAD/POST and expects a 200: answer it without touching anything.
+  if (req.method === 'HEAD' || req.method === 'POST') return new Response('ok', { status: 200 });
   if (req.method !== 'GET') return new Response('Method not allowed', { status: 405 });
   const params = new URL(req.url).searchParams;
   const code = params.get('code');
