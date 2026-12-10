@@ -13,7 +13,11 @@ const n = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
 const round1 = (v) => Math.round(v * 10) / 10;
 
 export function normalizeProduct(product) {
-  const nu = product?.nutriments || {};
+  const raw = product?.nutriments || {};
+  /* Some products (pasta boxes, powders...) only list the values "as prepared": same keys with `_prepared` before `_100g`.
+     Used only when the plain per-100g values are missing. */
+  const hasPlain = ['energy-kcal_100g', 'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g'].some((k) => raw[k] !== undefined);
+  const nu = hasPlain ? raw : Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.replace('_prepared_100g', '_100g'), v]));
   /* Some products only list kilojoules. */
   const kcal = nu['energy-kcal_100g'] !== undefined ? n(nu['energy-kcal_100g']) : n(nu.energy_100g) / 4.184;
   const salt = nu.salt_100g !== undefined ? n(nu.salt_100g) : n(nu.sodium_100g) * 2.5;
