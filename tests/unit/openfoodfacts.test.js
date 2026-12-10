@@ -48,6 +48,25 @@ describe('OpenFoodFacts', () => {
     expect(urls.at(-1)).toContain('https://search.openfoodfacts.org/search?q=yaourt');
   });
 
+  it('uses the "as prepared" values when a product has no plain per-100g ones', () => {
+    const p = normalizeProduct({ code: '3242272250050', product_name: 'Pastabox', nutriments: { 'energy-kcal_prepared_100g': 165, proteins_prepared_100g: 6.7, carbohydrates_prepared_100g: 19, fat_prepared_100g: 6.2 } });
+    expect(p.per100).toMatchObject({ kcal: 165, protein: 6.7, carbs: 19, fat: 6.2 });
+  });
+
+  it('completes a search hit that came back without nutriments from the product API', async () => {
+    const urls = [];
+    const off = createOpenFoodFacts({ fetchFn: async (u) => {
+      urls.push(u);
+      return { ok: true, json: async () => (u.startsWith('https://search.')
+        ? { hits: [{ code: '3242272250050', product_name: 'Sodebo pastabox', brands: ['xx:Sodebo'], serving_quantity: 280 }] }
+        : { product: { nutriments: { 'energy-kcal_prepared_100g': 165 } } }) };
+    } });
+    const [hit] = await off.search('3242272250050');
+    expect(hit).toMatchObject({ name: 'Sodebo pastabox', brand: 'Sodebo', servingGrams: 280 });
+    expect(hit.per100.kcal).toBe(165);
+    expect(urls.at(-1)).toContain('/api/v2/product/3242272250050.json');
+  });
+
   it('does not fall back after the request was cancelled', async () => {
     const ctrl = new AbortController();
     let calls = 0;

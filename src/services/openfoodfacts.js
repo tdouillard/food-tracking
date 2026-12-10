@@ -59,7 +59,21 @@ export function createOpenFoodFacts({ fetchFn = (...a) => globalThis.fetch(...a)
       try {
         const params = new URLSearchParams({ q: text, page_size: String(pageSize), langs: lang, fields: FIELDS });
         const data = await getJson(`${SEARCH}/search?${params}`, signal);
-        return (data.hits || []).map(normalizeProduct).filter(usable);
+        /* The search index sometimes returns a hit without any nutriments although the product has some: complete those
+           (a few at most) from the product API, so they are not dropped as "no calories". */
+        let missing = 0;
+        const hits = await Promise.all((data.hits || []).map(async (hit) => {
+          if (hit?.nutriments || !hit?.code || missing >= 5) return hit;
+          missing += 1;
+          try {
+            const full = await getJson(`${BASE}/api/v2/product/${encodeURIComponent(hit.code)}.json?fields=nutriments`, signal);
+            return { ...hit, nutriments: full?.product?.nutriments };
+          } catch {
+            if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+            return hit;
+          }
+        }));
+        return hits.map(normalizeProduct).filter(usable);
       } catch (e) {
         if (signal?.aborted) throw e;
         const params = new URLSearchParams({ search_terms: text, search_simple: '1', action: 'process', json: '1', page_size: String(pageSize), fields: FIELDS, lc: lang });
