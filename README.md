@@ -1,7 +1,8 @@
 # Food Tracking
 
 [![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](https://tdouillard.github.io/hub/)
-[![codecov](https://codecov.io/gh/tdouillard/food-tracking/graph/badge.svg)](https://codecov.io/gh/tdouillard/food-tracking)
+[![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftdouillard%2Ffood-tracking%2Fbadges%2Ftests.json)](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftdouillard%2Ffood-tracking%2Fbadges%2Fcoverage.json)](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml)
 [![CI](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml/badge.svg)](https://github.com/tdouillard/food-tracking/actions/workflows/ci.yml)
 
 Track what you eat and your weight, and stay motivated on the way to your goal. An offline-first PWA (vanilla JS + Vite, no framework) with the [Pebble](https://github.com/tdouillard/shared-style-lib) design system. You sign in through the platform [Hub](https://github.com/tdouillard/hub).
@@ -54,6 +55,7 @@ Without an account the app works fully on one device. Choose *Continue on this d
 ```sh
 yarn test:run     # unit tests (vitest + jsdom)
 yarn coverage     # unit tests with coverage (text + coverage/lcov.info)
+yarn test:ci      # what CI runs: coverage/lcov.info + junit.xml for the Hub test badges
 yarn test         # watch mode
 yarn lint         # ESLint
 ```
@@ -109,7 +111,7 @@ Everything runs in Edge Functions (`supabase/functions/`, see [its README](supab
 
 ## Deployment
 
-- `.github/workflows/ci.yml`: lint, unit tests with coverage (uploaded to Codecov) and build, on pushes and PRs to `dev` / `main`.
+- `.github/workflows/ci.yml`: lint, unit tests with coverage (the tests and coverage badges come from the Hub's `test-badges` action) and build, on pushes to `dev` and on PRs.
 - `.github/workflows/deploy-gh-pages.yml`: on every push to `dev`, builds and publishes `dist/` to the `gh-pages` branch. It is served at https://food.tdouillard.fr/ (`public/CNAME`).
 - `.github/workflows/db.yml`: applies the schema and, if enabled, deploys the Edge Functions (see above).
 

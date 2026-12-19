@@ -11,7 +11,7 @@ Node 22+ and Yarn 1. The app works without an account (*Continue on this device 
 
 ## Workflow
 
-1. Branch from `dev`: `feat/<topic>`, `fix/<topic>` or `docs/<topic>`.
+1. Branch from `dev` (the default branch; there is no `main`): `feat/<topic>`, `fix/<topic>` or `docs/<topic>`.
 2. Keep one topic per PR.
 3. Before pushing, run what CI runs:
    ```sh

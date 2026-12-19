@@ -3,7 +3,7 @@
 ## Commands
 - Install: `yarn install` (Yarn 1, `yarn.lock`; don't add a `package-lock.json`)
 - Run: `yarn dev` (port 5173); build: `yarn build` (→ `dist/`)
-- Test: `yarn test:run`, or `yarn coverage` for coverage (must pass before every commit)
+- Test: `yarn test:run`, or `yarn coverage` for coverage (must pass before every commit); `yarn test:ci` is what CI runs (also writes `junit.xml` for the Hub test badges)
 - Lint / format: `yarn lint` (`yarn lint:fix` to fix)
 - Database schema: `yarn db:setup --dry-run` (no connection); `yarn db:setup` applies `supabase/schema.sql` and needs `.env`
 
@@ -15,7 +15,8 @@
 - Tests: `tests/unit/*.test.js` (vitest + jsdom).
 
 ## Conventions
-- Conventional Commits, one topic per PR, PRs against `dev`.
+- Default branch is `dev`: branch from `dev`, open PRs into `dev` (there is no `main`).
+- Conventional Commits, one topic per PR.
 - No new dependency without a reason in the PR.
 - Put text in the page with `textContent` (`src/ui/dom.js`), never `innerHTML`: OpenFoodFacts data is untrusted.
 - Every user-facing string goes in both `src/i18n/en*.js` and `fr*.js`.
