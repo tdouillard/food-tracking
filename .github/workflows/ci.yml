@@ -19,7 +19,13 @@ jobs:
           immutable: "true"
       - name: Lint
         run: yarn lint
-      - name: Unit tests
-        run: yarn test:run
+      - name: Unit tests with coverage
+        run: yarn coverage
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          fail_ci_if_error: false
       - name: Build
         run: yarn build
