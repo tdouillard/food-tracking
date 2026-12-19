@@ -28,6 +28,7 @@ logs/
 
 # Coverage
 coverage/
+junit.xml
 
 # Temporary files
 *.tmp

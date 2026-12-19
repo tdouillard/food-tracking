@@ -2,13 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main, master, dev]
+    branches: [dev]
   pull_request:
-    branches: [main, master, dev]
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the test-badges action pushes the `badges` branch on pushes to dev
 
     steps:
       - uses: actions/checkout@v4
@@ -19,13 +20,13 @@ jobs:
           immutable: "true"
       - name: Lint
         run: yarn lint
-      - name: Unit tests with coverage
-        run: yarn coverage
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+      - name: Unit tests with coverage and JUnit report
+        run: yarn test:ci
+      - name: Test badges
+        uses: tdouillard/hub/.github/actions/test-badges@dev
+        if: always()
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          fail_ci_if_error: false
+          junit: junit.xml
+          lcov: coverage/lcov.info
       - name: Build
         run: yarn build
