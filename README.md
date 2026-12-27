@@ -144,7 +144,7 @@ Notes:
 3. Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
 4. Open a PR against `dev` with a short description, and a screenshot for UI changes.
 
-Details in [CONTRIBUTING.md](CONTRIBUTING.md). Coding agents: see [AGENTS.md](AGENTS.md).
+Details in [CONTRIBUTING.md](CONTRIBUTING.md). Versions and what changed: [CHANGELOG.md](CHANGELOG.md). Coding agents: see [AGENTS.md](AGENTS.md).
 
 ## License
 

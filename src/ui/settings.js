@@ -1,6 +1,7 @@
 /* Settings: what the app does on this device. Account things (name, photo, password, two-factor, language, signing out everywhere,
    deleting the account) live on the Hub and are reached from the profile menu, so they are not repeated here. */
 import { setTheme, systemTheme } from 'shared-style-lib/pebble';
+import { version } from '../../package.json';
 import { MIN_KCAL, PACES, maxWeeklyLoss } from '../core/goals.js';
 import { formatNumber, getLanguage, t } from '../core/i18n.js';
 import { insights } from '../core/insights.js';
@@ -285,5 +286,6 @@ export function renderSettings(root, ctx) {
     h('div', { class: 'view-grid view-grid--even' },
       h('div', { class: 'stack-5' }, targetsCard(ctx, info.plan), goalCard(ctx, kg), bodyCard(ctx, kg, today)),
       h('div', { class: 'stack-5' }, preferencesCard(ctx), dataCard(ctx, today))),
-    h('p', { class: 'pb-note settings-foot' }, t('settings.foot')));
+    h('p', { class: 'pb-note settings-foot' }, t('settings.foot')),
+    h('p', { class: 'pb-note settings-foot' }, t('settings.version', { version })));
 }

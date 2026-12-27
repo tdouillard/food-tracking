@@ -17,6 +17,7 @@
 ## Conventions
 - Default branch is `dev`: branch from `dev`, open PRs into `dev` (there is no `main`).
 - Conventional Commits, one topic per PR.
+- Every change users can notice adds a version at the top of `CHANGELOG.md` in the same commit or PR (feature = minor, fix = patch; docs, CI and internal changes need none) and sets it in `package.json`.
 - No new dependency without a reason in the PR.
 - Put text in the page with `textContent` (`src/ui/dom.js`), never `innerHTML`: OpenFoodFacts data is untrusted.
 - Every user-facing string goes in both `src/i18n/en*.js` and `fr*.js`.

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { planFor } from '../../src/core/goals.js';
 import { setLanguage } from '../../src/core/i18n.js';
@@ -213,6 +215,14 @@ describe('settings: preferences', () => {
   it('says in one line that the notification needs the app installed', async () => {
     const { root } = await mountSettings();
     expect(root.querySelector('.setting-note').textContent).toContain('installed');
+  });
+});
+
+describe('settings: version', () => {
+  it('shows the version of package.json at the bottom of the page', async () => {
+    const { root } = await mountSettings();
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf8'));
+    expect(root.lastElementChild.textContent).toBe(`Version ${pkg.version}`);
   });
 });
 

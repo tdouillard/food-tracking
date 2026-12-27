@@ -23,6 +23,7 @@ export default {
   'settings.notifDenied': 'Les notifications sont bloquées dans ce navigateur. Le rappel s’affichera tout de même à l’ouverture de l’appli.',
   'settings.notifUnsupported': 'Ce navigateur ne peut pas afficher de notifications. Le rappel s’affichera à l’ouverture de l’appli.',
   'settings.wipeAction': 'Supprimer les données',
+  'settings.version': 'Version {version}',
 
   'reminder.inApp': 'Bilan du soir : rien n’est encore noté aujourd’hui. Ajoutez ce que vous avez mangé.',
 

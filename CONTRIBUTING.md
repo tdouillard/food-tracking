@@ -21,6 +21,7 @@ Node 22+ and Yarn 1. The app works without an account (*Continue on this device 
    ```
 4. Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, with an optional scope (`fix(withings): …`).
 5. Open a PR against `dev` with a short description, and a screenshot for UI changes. Merging to `dev` deploys to https://food.tdouillard.fr/.
+6. A change users can notice adds a version at the top of [CHANGELOG.md](CHANGELOG.md) (feature = minor, fix = patch) and sets the same version in `package.json`, in the same PR. Docs, CI and internal changes need none. CI checks the changelog.
 
 ## Guidelines
 
