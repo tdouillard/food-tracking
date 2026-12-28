@@ -1,6 +1,6 @@
 {
   "name": "food-tracking",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Food and weight tracker that keeps you motivated on the way to your goal. Offline-first PWA, sign-in through the Hub.",
   "type": "module",
   "scripts": {
@@ -33,7 +33,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
-    "hub": "github:tdouillard/hub#kit-v0.4.2",
+    "hub": "github:tdouillard/hub#kit-v0.5.0",
     "idb-keyval": "^6.2.2",
     "shared-style-lib": "github:tdouillard/shared-style-lib#semver:^0.4.0"
   }
