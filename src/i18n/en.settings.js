@@ -23,7 +23,6 @@ export default {
   'settings.notifDenied': 'Notifications are blocked in this browser. The reminder will still show when you open the app.',
   'settings.notifUnsupported': 'This browser cannot show notifications. The reminder will show when you open the app.',
   'settings.wipeAction': 'Delete data',
-  'settings.version': 'Version {version}',
 
   'reminder.inApp': 'Evening check-in: nothing logged yet today. Add what you ate.',
 

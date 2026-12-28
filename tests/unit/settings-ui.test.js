@@ -219,10 +219,12 @@ describe('settings: preferences', () => {
 });
 
 describe('settings: version', () => {
-  it('shows the version of package.json at the bottom of the page', async () => {
+  it('shows the version of package.json at the bottom of the page, as the line that opens What\'s new', async () => {
     const { root } = await mountSettings();
     const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf8'));
-    expect(root.lastElementChild.textContent).toBe(`Version ${pkg.version}`);
+    const line = root.lastElementChild.querySelector('hub-changelog');
+    expect(line).not.toBeNull();
+    expect(line.querySelector('.hub-changelog-text').textContent).toContain(`Version ${pkg.version}`);
   });
 });
 

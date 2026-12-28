@@ -1,4 +1,5 @@
 import 'shared-style-lib/pebble/styles.css';
+import 'hub/kit/elements/changelog.css';
 import './app.css';
 import { del, get, keys, set } from 'idb-keyval';
 import { createApp } from './app.js';

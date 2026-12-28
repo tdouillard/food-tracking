@@ -6,6 +6,7 @@ import { MIN_KCAL, PACES, maxWeeklyLoss } from '../core/goals.js';
 import { formatNumber, getLanguage, t } from '../core/i18n.js';
 import { insights } from '../core/insights.js';
 import { setReminderEnabled } from '../services/reminder.js';
+import { versionLine } from './changelog.js';
 import { h, replace } from './dom.js';
 import { icon } from './icons.js';
 import { profileForm } from './profile-form.js';
@@ -287,5 +288,5 @@ export function renderSettings(root, ctx) {
       h('div', { class: 'stack-5' }, targetsCard(ctx, info.plan), goalCard(ctx, kg), bodyCard(ctx, kg, today)),
       h('div', { class: 'stack-5' }, preferencesCard(ctx), dataCard(ctx, today))),
     h('p', { class: 'pb-note settings-foot' }, t('settings.foot')),
-    h('p', { class: 'pb-note settings-foot' }, t('settings.version', { version })));
+    h('p', { class: 'pb-note settings-foot' }, versionLine(version)));
 }

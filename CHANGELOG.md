@@ -7,6 +7,17 @@ in `package.json`; the app shows it at the bottom of the settings page.
 Versions before 2.3.0 were numbered afterwards from the commit history: the app did not show a version until then. The
 numbers 1.0.0 and 2.0.0 were already set in `package.json` at their commits.
 
+## 2.4.0 - 2026-12-28
+
+### Minor Changes
+
+- The version opens a What's new panel with the changes of each version.
+
+### Patch Changes
+
+- You stay signed in when the session is renewed, also with the app open in several tabs.
+- Signing out signs out this browser only, not your other devices.
+
 ## 2.3.0 - 2026-12-27
 
 ### Minor Changes
