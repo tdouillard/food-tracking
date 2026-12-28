@@ -8,7 +8,7 @@
 - Database schema: `yarn db:setup --dry-run` (no connection); `yarn db:setup` applies `supabase/schema.sql` and needs `.env`
 
 ## Stack and layout
-- Vanilla JS + Vite 7, no framework; Pebble design system (`shared-style-lib`); Hub kit (`hub#kit-v0.2.0`) for sign-in.
+- Vanilla JS + Vite 7, no framework; Pebble design system (`shared-style-lib`); Hub kit (`hub#kit-v0.4.1`) for sign-in.
 - Offline-first PWA: IndexedDB (`idb-keyval`) + service worker (`public/sw.js`); optional sync to Supabase (`food_tracking` schema of the shared platform project).
 - `src/core/` pure logic, no DOM; `src/services/` storage, sync, Supabase, OpenFoodFacts; `src/ui/` screens; `src/i18n/` en + fr.
 - `supabase/schema.sql` and `supabase/functions/` (Withings, Deno Edge Functions).

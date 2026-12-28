@@ -159,6 +159,14 @@ describe('Supabase client (Hub session)', () => {
     expect(bad.c.user).toBeNull();
   });
 
+  it('takes the session another tab renewed, instead of sending the old refresh token again', async () => {
+    const { c, calls, storage } = make(() => json(400, { error_description: 'Invalid Refresh Token' }), { access_token: 'old', refresh_token: 'r1', expires_at: 1010, user: { id: 'u1' } });
+    storage.setItem(SESSION_KEY, JSON.stringify({ access_token: 'other', refresh_token: 'r2', expires_at: 9e9, user: { id: 'u1' } }));
+    expect(await c.accessToken()).toBe('other');
+    expect(calls.filter((x) => x.url.includes('/oauth/token'))).toHaveLength(0);
+    expect(c.user).toEqual({ id: 'u1' });
+  });
+
   it('calls PostgREST in its schema and retries once after a 401', async () => {
     let n = 0;
     const { c, calls } = make((url) => {
@@ -271,7 +279,8 @@ describe('auth session', () => {
 
       expect(auth.signedIn).toBe(false);
       expect(storage.getItem(SESSION_KEY)).toBeNull();
-      expect(calls).toEqual(['https://p.supabase.co/auth/v1/logout']);
+      /* Hub kit 0.4.1: the server ends this browser's session only (scope=local), not every session of the account. */
+      expect(calls).toEqual(['https://p.supabase.co/auth/v1/logout?scope=local']);
 
       expect(visits).toHaveLength(1);
       const target = new URL(visits[0]);

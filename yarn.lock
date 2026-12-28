@@ -1168,9 +1168,9 @@ https-proxy-agent@^5.0.1:
     agent-base "6"
     debug "4"
 
-"hub@github:tdouillard/hub#kit-v0.2.0":
-  version "1.0.0"
-  resolved "https://codeload.github.com/tdouillard/hub/tar.gz/073e8fae5727f5d7f1c9f35f897a2aee7c30701a"
+"hub@github:tdouillard/hub#kit-v0.4.1":
+  version "1.8.2"
+  resolved "https://codeload.github.com/tdouillard/hub/tar.gz/09a23d8d8f0be8056df260f658c2e96e91bc2283"
 
 iconv-lite@0.6.3:
   version "0.6.3"
