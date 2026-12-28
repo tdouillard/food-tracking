@@ -279,7 +279,7 @@ describe('auth session', () => {
 
       expect(auth.signedIn).toBe(false);
       expect(storage.getItem(SESSION_KEY)).toBeNull();
-      /* Hub kit 0.4.1: the server ends this browser's session only (scope=local), not every session of the account. */
+      /* Hub kit 0.4.2: the server ends this browser's session only (scope=local), not every session of the account. */
       expect(calls).toEqual(['https://p.supabase.co/auth/v1/logout?scope=local']);
 
       expect(visits).toHaveLength(1);

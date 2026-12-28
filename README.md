@@ -79,7 +79,7 @@ The Withings Edge Functions use their own Supabase secrets (`WITHINGS_CLIENT_ID`
 
 ## Hub sign-in and sync
 
-- **Sign-in**: OAuth 2.1 + PKCE through the Supabase OAuth server, with the Hub as consent page, using the Hub kit (`hub`, tag `kit-v0.4.1`; see `src/auth/session.js` and `src/services/supabase.js`). `auth/callback.html` is the kit's callback page. There is no password form: accounts live on the Hub, and signing out goes through the Hub's sign-out page.
+- **Sign-in**: OAuth 2.1 + PKCE through the Supabase OAuth server, with the Hub as consent page, using the Hub kit (`hub`, tag `kit-v0.4.2`; see `src/auth/session.js` and `src/services/supabase.js`). `auth/callback.html` is the kit's callback page. There is no password form: accounts live on the Hub, and signing out goes through the Hub's sign-out page.
 - **Access**: the token's `app_access` claim needs a `food` entry, otherwise the app stays local and says so in Settings.
 - **Sync** (`src/services/sync.js`): each record (meal, weigh-in, profile) carries an `updatedAt`. A sync pulls what is newer, merges (newest wins, deletions travel as tombstones) and pushes local changes.
 - **Remote storage**: table `food_tracking.records` (`supabase/schema.sql`), with row-level security (own rows, and `food` in `app_access`).

@@ -1,4 +1,4 @@
-/* The version line of the settings page and its "What's new" panel: <hub-changelog> from the Hub kit (kit-v0.4.1). The panel
+/* The version line of the settings page and its "What's new" panel: <hub-changelog> from the Hub kit (kit-v0.4.2). The panel
    reads CHANGELOG.md, imported as text in a chunk of its own that is loaded only when the panel opens. Only this element of the
    kit is used. Its texts come in English and French from the kit, and its language is the page's <html lang>. */
 import { HubChangelog } from 'hub/kit';
